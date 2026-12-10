@@ -6,6 +6,7 @@ import {
   Menu,
   Moon,
   Search,
+  Settings,
   Sun,
   TrendingUp,
   X,
@@ -45,6 +46,7 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
     reviews: 'Revisões',
     schedule: 'Prazos',
     stats: 'Constância',
+    settings: 'Configurações',
     subject: currentSubject?.name ?? 'Matérias',
     topic: currentTopic?.title ?? 'Tópico',
   };
@@ -53,7 +55,7 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
     <>
       {/* Mobile Header */}
       <header
-        className="md:hidden min-h-16 px-4 py-1.5 flex items-center justify-between border-b ax-hairline sticky top-0 z-20 safe-top"
+        className="ax-mobile-header md:hidden min-h-16 px-4 py-1.5 flex items-center justify-between border-b ax-hairline sticky top-0 z-20 safe-top"
         style={{ background: 'var(--ax-header)', backdropFilter: 'blur(15px)' }}
       >
         <div className="flex items-center gap-2.5 min-w-0">
@@ -125,6 +127,14 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
                     {label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => goToView('settings')}
+                  className={`ax-nav-link w-full h-11 px-3.5 flex items-center gap-2.5 text-[15px] ${view === 'settings' ? 'is-active' : ''}`}
+                >
+                  <Settings className="w-4 h-4" strokeWidth={1.6} />
+                  Configurações
+                </button>
               </div>
               <div>
                 <div className="px-3.5 mb-2 text-[11.5px] uppercase tracking-[0.06em] ax-text-faint">Matérias</div>
@@ -158,22 +168,14 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
             <div className="px-5 py-3 border-t ax-hairline flex items-center justify-between gap-2 text-[13px]">
               <div className="min-w-0">
                 {data.settings.userName && <div className="ax-text-muted truncate leading-tight">{data.settings.userName}</div>}
-                <SyncIndicator
-                  onManualSync={() => {
-                    setMobileDrawerOpen(false);
-                    useUIStore.getState().setForceAuthScreen(true);
-                  }}
-                />
+                <SyncIndicator onManualSync={() => goToView('settings')} />
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setMobileDrawerOpen(false);
-                  useUIStore.getState().setForceAuthScreen(true);
-                }}
+                onClick={() => goToView('settings')}
                 className="text-xs ax-text-faint hover:text-[var(--ax-text-pure)] shrink-0"
               >
-                Conta
+                Ajustes
               </button>
             </div>
             <div className="p-5 border-t ax-hairline flex items-center justify-between">

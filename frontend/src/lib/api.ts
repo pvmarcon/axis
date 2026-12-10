@@ -138,18 +138,26 @@ async function fetchJson<T>(path: string, init?: RequestInit, timeoutMs = 8000):
 let activeSyncPromise: Promise<BootstrapResponse> | null = null;
 let needsAnotherSync = false;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+let lastFailedSyncAt = 0;
+const FAILURE_COOLDOWN_MS = 15_000;
 
 /**
  * Performs a transactional bidirectional LWW + tombstone sync with the server.
  * Always resolves cleanly to the latest local state even if offline or unreachable.
  */
-export async function syncWithServer(): Promise<BootstrapResponse> {
+export async function syncWithServer(force = false): Promise<BootstrapResponse> {
   if (!hasRemoteServer()) {
     setSyncStatus('local-only');
     return readLocalDB();
   }
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    setSyncStatus('offline');
+    return readLocalDB();
+  }
+
+  // Non-blocking fallback cooldown: avoid hammering an unreachable LAN server on every keystroke
+  if (!force && lastFailedSyncAt > 0 && Date.now() - lastFailedSyncAt < FAILURE_COOLDOWN_MS) {
     setSyncStatus('offline');
     return readLocalDB();
   }
@@ -170,22 +178,25 @@ export async function syncWithServer(): Promise<BootstrapResponse> {
           method: 'POST',
           body: JSON.stringify(payload),
         },
-        10000
+        4500
       );
 
+      lastFailedSyncAt = 0;
       const stored = replaceLocalDBFromServer(merged, versionAtStart);
       setSyncStatus('synced');
       for (const fn of dataUpdatedListeners) fn(stored);
       return stored;
     } catch {
+      lastFailedSyncAt = Date.now();
       setSyncStatus('offline');
       return readLocalDB();
     } finally {
       activeSyncPromise = null;
       if (needsAnotherSync) {
         needsAnotherSync = false;
-        // Run follow-up sync for mutations made while the previous sync was in flight
-        void syncWithServer();
+        if (lastFailedSyncAt === 0) {
+          void syncWithServer();
+        }
       }
     }
   })();
@@ -205,30 +216,34 @@ export function scheduleBackgroundSync(delayMs = 350) {
   if (debounceTimer) clearTimeout(debounceTimer);
   debounceTimer = setTimeout(() => {
     debounceTimer = null;
-    void syncWithServer();
+    void syncWithServer(false);
   }, delayMs);
 }
 
 /**
- * Verifies connectivity to a user-provided sync URL (e.g. from mobile settings).
+ * Saves the configured sync URL and attempts an immediate health check + sync.
+ * Even when offline or unreachable, the URL is preserved and the app keeps working seamlessly locally.
  */
-export async function verifySyncEndpoint(url: string): Promise<boolean> {
-  const prev = getApiBaseUrl();
+export async function saveAndTestSyncEndpoint(url: string): Promise<{ saved: boolean; reachable: boolean }> {
+  lastFailedSyncAt = 0;
   setApiBaseUrl(url);
   if (!getApiBaseUrl()) {
-    setSyncStatus('local-only');
-    return true;
+    setSyncStatus(hasRemoteServer() ? 'synced' : 'local-only');
+    return { saved: true, reachable: false };
   }
   try {
-    const res = await fetchJson<{ status?: string }>('/api/health', { method: 'GET' }, 4500);
+    const res = await fetchJson<{ status?: string }>('/api/health', { method: 'GET' }, 3500);
     if (res?.status === 'ok') {
-      return true;
+      await syncWithServer(true);
+      return { saved: true, reachable: true };
     }
-    setApiBaseUrl(prev);
-    return false;
+    lastFailedSyncAt = Date.now();
+    setSyncStatus('offline');
+    return { saved: true, reachable: false };
   } catch {
-    setApiBaseUrl(prev);
-    return false;
+    lastFailedSyncAt = Date.now();
+    setSyncStatus('offline');
+    return { saved: true, reachable: false };
   }
 }
 

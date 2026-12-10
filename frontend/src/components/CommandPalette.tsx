@@ -47,6 +47,7 @@ export function CommandPalette({ data }: { data: BootstrapResponse }) {
     { label: 'Ir para Revisões', hint: 'Navegação', run: () => goToView('reviews') },
     { label: 'Ir para Prazos', hint: 'Navegação', run: () => goToView('schedule') },
     { label: 'Ir para Constância', hint: 'Navegação', run: () => goToView('stats') },
+    { label: 'Ir para Configurações', hint: 'IA · Sincronização', run: () => goToView('settings') },
     ...data.subjects.map((s) => ({
       label: s.name,
       hint: s.category,

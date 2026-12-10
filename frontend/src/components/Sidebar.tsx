@@ -7,6 +7,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Settings,
   Sun,
   TrendingUp,
 } from 'lucide-react';
@@ -49,6 +50,7 @@ export function Sidebar({ data }: { data: BootstrapResponse }) {
     { id: 'reviews', label: 'Revisões', icon: Layers, badge: dueCount, bright: dueCount > 0 },
     { id: 'schedule', label: 'Prazos', icon: Calendar },
     { id: 'stats', label: 'Constância', icon: TrendingUp },
+    { id: 'settings', label: 'Configurações', icon: Settings },
   ];
 
   const handleToggleTimer = () => {
@@ -180,14 +182,14 @@ export function Sidebar({ data }: { data: BootstrapResponse }) {
       <div className="px-4 py-2.5 border-t ax-hairline flex items-center justify-between gap-2 text-xs focus-dim">
         <div className="min-w-0">
           {data.settings.userName && <div className="ax-text-muted truncate leading-tight">{data.settings.userName}</div>}
-          <SyncIndicator onManualSync={() => useUIStore.getState().setForceAuthScreen(true)} />
+          <SyncIndicator onManualSync={() => goToView('settings')} />
         </div>
         <button
           type="button"
-          onClick={() => useUIStore.getState().setForceAuthScreen(true)}
+          onClick={() => goToView('settings')}
           className="text-[11px] ax-text-faint hover:text-[var(--ax-text-pure)] transition-colors cursor-pointer shrink-0"
         >
-          Conta
+          Ajustes
         </button>
       </div>
 
