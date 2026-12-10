@@ -52,34 +52,36 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
     <>
       {/* Mobile Header */}
       <header
-        className="md:hidden min-h-14 px-3.5 flex items-center justify-between border-b ax-hairline sticky top-0 z-20 safe-top"
+        className="md:hidden min-h-16 px-4 py-1.5 flex items-center justify-between border-b ax-hairline sticky top-0 z-20 safe-top"
         style={{ background: 'var(--ax-header)', backdropFilter: 'blur(15px)' }}
       >
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
             aria-label="Abrir menu"
-            className="w-8 h-8 rounded-full flex items-center justify-center ax-text-heading hover:bg-[var(--ax-ghost)] shrink-0"
+            className="w-11 h-11 -ml-2 rounded-full flex items-center justify-center ax-text-heading hover:bg-[var(--ax-ghost)] shrink-0 active:scale-95 transition-transform"
           >
-            <Menu className="w-4 h-4" strokeWidth={1.5} />
+            <Menu className="w-6 h-6" strokeWidth={1.65} />
           </button>
-          <span className="font-serif-editorial text-[17px] ax-text-pure truncate">{pageTitles[view]}</span>
+          <span className="font-serif-editorial text-[21px] ax-text-pure truncate">{pageTitles[view]}</span>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={() => setCmdOpen(true)}
-            className="w-8 h-8 rounded-full flex items-center justify-center ax-text-muted hover:text-[var(--ax-text-pure)]"
+            aria-label="Buscar"
+            className="w-10 h-10 rounded-full flex items-center justify-center ax-text-muted hover:text-[var(--ax-text-pure)] active:scale-95 transition-transform"
           >
-            <Search className="w-4 h-4" strokeWidth={1.4} />
+            <Search className="w-5 h-5" strokeWidth={1.6} />
           </button>
           <button
             type="button"
             onClick={toggleTheme}
-            className="w-8 h-8 rounded-full flex items-center justify-center ax-text-muted hover:text-[var(--ax-text-pure)]"
+            aria-label="Alternar tema"
+            className="w-10 h-10 rounded-full flex items-center justify-center ax-text-muted hover:text-[var(--ax-text-pure)] active:scale-95 transition-transform"
           >
-            {theme === 'dark' ? <Sun className="w-4 h-4" strokeWidth={1.4} /> : <Moon className="w-4 h-4" strokeWidth={1.4} />}
+            {theme === 'dark' ? <Sun className="w-5 h-5" strokeWidth={1.6} /> : <Moon className="w-5 h-5" strokeWidth={1.6} />}
           </button>
         </div>
       </header>
@@ -88,22 +90,22 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
       {mobileDrawerOpen && (
         <div className="md:hidden fixed inset-0 z-50">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" onClick={() => setMobileDrawerOpen(false)} />
-          <div className="relative w-[276px] max-w-[84vw] h-full ax-sidebar border-r flex flex-col ax-reveal safe-top safe-bottom">
-            <div className="h-14 px-4 flex items-center justify-between border-b ax-hairline">
-              <div className="flex items-center gap-2">
-                <AxisMark className="w-4 h-4 ax-text-pure" />
-                <span className="font-serif-editorial text-[18px] ax-text-pure">Axis</span>
+          <div className="relative w-[290px] max-w-[85vw] h-full ax-sidebar border-r flex flex-col ax-reveal safe-top safe-bottom">
+            <div className="h-16 px-5 flex items-center justify-between border-b ax-hairline">
+              <div className="flex items-center gap-2.5">
+                <AxisMark className="w-5 h-5 ax-text-pure" />
+                <span className="font-serif-editorial text-[20px] ax-text-pure">Axis</span>
               </div>
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center ax-text-muted"
+                className="w-10 h-10 rounded-full flex items-center justify-center ax-text-muted"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-3 space-y-5">
-              <div className="space-y-0.5">
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-6">
+              <div className="space-y-1">
                 {(
                   [
                     ['today', 'Hoje'],
@@ -117,22 +119,22 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
                     key={id}
                     type="button"
                     onClick={() => goToView(id)}
-                    className={`ax-nav-link w-full h-10 px-3 flex items-center text-sm ${view === id ? 'is-active' : ''}`}
+                    className={`ax-nav-link w-full h-11 px-3.5 flex items-center text-[15px] ${view === id ? 'is-active' : ''}`}
                   >
                     {label}
                   </button>
                 ))}
               </div>
               <div>
-                <div className="px-3 mb-2 text-[11px] uppercase tracking-[0.06em] ax-text-faint">Matérias</div>
-                <div className="space-y-0.5">
+                <div className="px-3.5 mb-2 text-[11.5px] uppercase tracking-[0.06em] ax-text-faint">Matérias</div>
+                <div className="space-y-1">
                   {data.subjects.length > 0 ? (
                     data.subjects.map((sub) => (
                       <button
                         key={sub.id}
                         type="button"
                         onClick={() => goToView('subject', { subjectId: sub.id })}
-                        className="ax-nav-link w-full h-9 px-3 flex items-center justify-between text-[13.5px]"
+                        className="ax-nav-link w-full h-10 px-3.5 flex items-center justify-between text-[14.5px]"
                       >
                         <span className="truncate">{sub.name}</span>
                       </button>
@@ -144,7 +146,7 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
                         setMobileDrawerOpen(false);
                         useUIStore.getState().setModal({ type: 'new-subject' });
                       }}
-                      className="ax-nav-link w-full h-9 px-3 flex items-center text-xs ax-text-faint"
+                      className="ax-nav-link w-full h-10 px-3.5 flex items-center text-[13.5px] ax-text-faint"
                     >
                       + Primeira matéria
                     </button>
@@ -153,7 +155,7 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
               </div>
             </div>
             {data.settings.userName && (
-              <div className="px-4 py-2.5 border-t ax-hairline flex items-center justify-between text-xs">
+              <div className="px-5 py-3 border-t ax-hairline flex items-center justify-between text-[13px]">
                 <span className="ax-text-muted truncate">{data.settings.userName}</span>
                 <button
                   type="button"
@@ -161,21 +163,21 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
                     setMobileDrawerOpen(false);
                     useUIStore.getState().setForceAuthScreen(true);
                   }}
-                  className="text-[11px] ax-text-faint hover:text-[var(--ax-text-pure)]"
+                  className="text-xs ax-text-faint hover:text-[var(--ax-text-pure)]"
                 >
                   Conta
                 </button>
               </div>
             )}
-            <div className="p-4 border-t ax-hairline flex items-center justify-between">
+            <div className="p-5 border-t ax-hairline flex items-center justify-between">
               <div>
-                <div className="text-[11px] ax-text-muted">Modo foco</div>
-                <div className="font-mono-code text-base ax-text-pure">{formatClock(timerRemainingSec)}</div>
+                <div className="text-xs ax-text-muted">Modo foco</div>
+                <div className="font-mono-code text-lg ax-text-pure">{formatClock(timerRemainingSec)}</div>
               </div>
               <button
                 type="button"
                 onClick={() => (timerRunning ? pauseTimer() : startTimer())}
-                className="ax-pill-primary h-8 px-4 text-xs"
+                className="ax-pill-primary h-9 px-4 text-xs"
               >
                 {timerRunning ? 'Pausar' : 'Iniciar'}
               </button>
@@ -186,7 +188,7 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
 
       {/* Mobile Bottom Nav */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 min-h-14 border-t ax-hairline flex items-center justify-around px-1 z-20 safe-bottom"
+        className="md:hidden fixed bottom-0 left-0 right-0 min-h-[72px] py-2 border-t ax-hairline flex items-center justify-around px-1 z-20 safe-bottom"
         style={{ background: 'var(--ax-header)', backdropFilter: 'blur(15px)' }}
       >
         {(
@@ -209,11 +211,11 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
                   ? goToView('subject', { subjectId: activeSubjectId || data.subjects[0]?.id })
                   : goToView(item.id)
               }
-              className="flex flex-col items-center gap-0.5 text-[10.5px] transition-colors px-2"
+              className="flex flex-col items-center justify-center gap-1.5 text-[12px] transition-colors px-2 py-1 min-w-[60px] active:scale-95"
               style={{ color: active ? 'var(--ax-text-pure)' : 'var(--ax-text-muted)' }}
             >
-              <Icon className="w-4 h-4" strokeWidth={1.4} />
-              {item.label}
+              <Icon className="w-[22px] h-[22px]" strokeWidth={active ? 1.85 : 1.55} />
+              <span className={active ? 'font-medium' : 'font-normal'}>{item.label}</span>
             </button>
           );
         })}

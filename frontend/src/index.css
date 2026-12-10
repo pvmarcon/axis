@@ -370,15 +370,21 @@ body {
   filter: blur(22px);
 }
 
-/* Single-Line Mist-Reveal Headline */
+/* Mist-Reveal Headline (Large & legible on mobile, guaranteed single-line on sm+ desktop) */
 .ax-hero-headline {
-  font-size: clamp(20px, 2.95vw, 40px);
-  line-height: 1.22;
+  font-size: clamp(26px, 6.6vw, 42px);
+  line-height: 1.18;
   letter-spacing: -0.022em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-wrap: balance;
   max-width: 100%;
+}
+@media (min-width: 640px) {
+  .ax-hero-headline {
+    font-size: clamp(28px, 3.1vw, 42px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 @keyframes mistWordReveal {
   0% { opacity: 0; filter: blur(13px); transform: translateY(5px); }

@@ -60,7 +60,7 @@ export function TopicWorkspacePage({ data }: { data: BootstrapResponse }) {
   const showPdfDesktop = Boolean(pdfResource) && splitView;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-3.5rem)] md:h-screen">
+    <div className="flex flex-col h-[calc(100vh-8.5rem)] md:h-screen">
       <input ref={fileInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={handlePdfUpload} />
 
       {/* Topbar */}

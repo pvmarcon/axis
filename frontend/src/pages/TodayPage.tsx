@@ -66,10 +66,10 @@ export function TodayPage({ data }: { data: BootstrapResponse }) {
         <div className="ax-grain" />
 
         <div className="relative max-w-[1120px] mx-auto px-4 sm:px-6 md:px-12 pt-8 md:pt-10 pb-8 md:pb-10">
-          {/* Top Weekday + Live Weather + Single-Line Mist-Reveal Headline + Daily Goal */}
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-8 md:mb-10 min-w-0">
+          {/* Top Weekday + Live Weather + Mist-Reveal Headline + Daily Goal */}
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8 md:mb-10 min-w-0">
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-[12px] uppercase tracking-[0.06em] ax-text-muted mb-2.5">
+              <div className="flex flex-wrap items-center gap-2 text-[12.5px] sm:text-[12px] uppercase tracking-[0.06em] ax-text-muted mb-3">
                 <span className="ax-text-heading">{weekday}</span>
                 <span className="ax-text-faint">·</span>
                 <span>{weatherLabel}</span>
@@ -88,7 +88,7 @@ export function TodayPage({ data }: { data: BootstrapResponse }) {
             </div>
 
             <div className="w-full sm:w-[220px] shrink-0 pb-1">
-              <div className="flex items-baseline justify-between text-xs mb-2">
+              <div className="flex items-baseline justify-between text-[13px] sm:text-xs mb-2">
                 <span className="ax-text-muted">Meta de hoje</span>
                 <span className="font-mono-code ax-text-heading">
                   {h}h {String(m).padStart(2, '0')}m{' '}
@@ -97,7 +97,7 @@ export function TodayPage({ data }: { data: BootstrapResponse }) {
                   </span>
                 </span>
               </div>
-              <div className="w-full h-[2px] rounded-full overflow-hidden" style={{ background: 'var(--ax-hairline-strong)' }}>
+              <div className="w-full h-[3px] sm:h-[2px] rounded-full overflow-hidden" style={{ background: 'var(--ax-hairline-strong)' }}>
                 <div className="h-full transition-all duration-700" style={{ width: `${pct}%`, background: 'var(--ax-text-pure)' }} />
               </div>
             </div>

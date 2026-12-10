@@ -186,7 +186,7 @@ export default function App() {
           {data && <Sidebar data={data} />}
 
           {/* Main Content Stage */}
-          <div className="flex-1 flex flex-col min-w-0 w-full pb-16 md:pb-0 relative z-10">
+          <div className="flex-1 flex flex-col min-w-0 w-full pb-24 md:pb-0 relative z-10">
             {data && <MobileShell data={data} />}
 
             <main className="flex-1 min-w-0 w-full">
