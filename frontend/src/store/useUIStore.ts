@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { detectDefaultAtmosphere, type AtmosphereKey } from '../lib/atmospheres';
+import { ATMOSPHERES, detectDefaultAtmosphere, type AtmosphereKey } from '../lib/atmospheres';
 
 export type ViewName = 'today' | 'inbox' | 'reviews' | 'schedule' | 'stats' | 'subject' | 'topic';
 
@@ -18,10 +18,15 @@ export const TIMER_MODES = [
   { label: '5m', name: 'Pausa', seconds: 5 * 60 },
 ] as const;
 
+const initialAtmo = detectDefaultAtmosphere();
+
 interface UIState {
   theme: 'dark' | 'light';
   atmosphere: AtmosphereKey;
+  weatherLabel: string;
   phraseSeed: number;
+  splashDone: boolean;
+  forceAuthScreen: boolean;
   view: ViewName;
   transitioning: boolean;
   activeSubjectId: string;
@@ -40,8 +45,9 @@ interface UIState {
   timerTopicId: string;
 
   toggleTheme: () => void;
-  setAtmosphere: (key: AtmosphereKey) => void;
-  rerollPhrase: () => void;
+  setWeatherContext: (atmosphere: AtmosphereKey, weatherLabel: string) => void;
+  setSplashDone: (v: boolean) => void;
+  setForceAuthScreen: (v: boolean) => void;
   goToView: (view: ViewName, opts?: { subjectId?: string; topicId?: string }) => void;
   setActiveSubjectId: (id: string) => void;
   setActiveTopicId: (id: string) => void;
@@ -63,12 +69,15 @@ let toastTimeout: ReturnType<typeof setTimeout> | null = null;
 
 export const useUIStore = create<UIState>((set, get) => ({
   theme: 'dark',
-  atmosphere: detectDefaultAtmosphere(),
+  atmosphere: initialAtmo,
+  weatherLabel: ATMOSPHERES[initialAtmo].label,
   phraseSeed: Math.floor(Math.random() * 4),
+  splashDone: false,
+  forceAuthScreen: false,
   view: 'today',
   transitioning: false,
-  activeSubjectId: 'sub-ed',
-  activeTopicId: 'top-bst',
+  activeSubjectId: '',
+  activeTopicId: '',
   immersive: false,
   cmdOpen: false,
   mobileDrawerOpen: false,
@@ -79,11 +88,12 @@ export const useUIStore = create<UIState>((set, get) => ({
   timerModeIndex: 0,
   timerRemainingSec: TIMER_MODES[0].seconds,
   timerElapsedSec: 0,
-  timerTopicId: 'top-bst',
+  timerTopicId: '',
 
   toggleTheme: () => set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' })),
-  setAtmosphere: (key) => set({ atmosphere: key }),
-  rerollPhrase: () => set((s) => ({ phraseSeed: (s.phraseSeed + 1) % 4 })),
+  setWeatherContext: (atmosphere, weatherLabel) => set({ atmosphere, weatherLabel }),
+  setSplashDone: (v) => set({ splashDone: v }),
+  setForceAuthScreen: (v) => set({ forceAuthScreen: v }),
 
   goToView: (view, opts) => {
     const seq = ++navSeq;
