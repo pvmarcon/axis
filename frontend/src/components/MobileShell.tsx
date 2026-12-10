@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { AxisMark } from './Artwork';
+import { SyncIndicator } from './SyncIndicator';
 import { useUIStore, type ViewName } from '../store/useUIStore';
 import type { BootstrapResponse } from '../lib/types';
 
@@ -154,21 +155,27 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
                 </div>
               </div>
             </div>
-            {data.settings.userName && (
-              <div className="px-5 py-3 border-t ax-hairline flex items-center justify-between text-[13px]">
-                <span className="ax-text-muted truncate">{data.settings.userName}</span>
-                <button
-                  type="button"
-                  onClick={() => {
+            <div className="px-5 py-3 border-t ax-hairline flex items-center justify-between gap-2 text-[13px]">
+              <div className="min-w-0">
+                {data.settings.userName && <div className="ax-text-muted truncate leading-tight">{data.settings.userName}</div>}
+                <SyncIndicator
+                  onManualSync={() => {
                     setMobileDrawerOpen(false);
                     useUIStore.getState().setForceAuthScreen(true);
                   }}
-                  className="text-xs ax-text-faint hover:text-[var(--ax-text-pure)]"
-                >
-                  Conta
-                </button>
+                />
               </div>
-            )}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileDrawerOpen(false);
+                  useUIStore.getState().setForceAuthScreen(true);
+                }}
+                className="text-xs ax-text-faint hover:text-[var(--ax-text-pure)] shrink-0"
+              >
+                Conta
+              </button>
+            </div>
             <div className="p-5 border-t ax-hairline flex items-center justify-between">
               <div>
                 <div className="text-xs ax-text-muted">Modo foco</div>

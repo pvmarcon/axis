@@ -11,6 +11,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { AxisMark } from './Artwork';
+import { SyncIndicator } from './SyncIndicator';
 import { TIMER_MODES, useUIStore, type ViewName } from '../store/useUIStore';
 import type { BootstrapResponse } from '../lib/types';
 
@@ -175,19 +176,20 @@ export function Sidebar({ data }: { data: BootstrapResponse }) {
         </div>
       </div>
 
-      {/* Quiet Account Strip */}
-      {data.settings.userName && (
-        <div className="px-4 py-2 border-t ax-hairline flex items-center justify-between text-xs focus-dim">
-          <span className="ax-text-muted truncate">{data.settings.userName}</span>
-          <button
-            type="button"
-            onClick={() => useUIStore.getState().setForceAuthScreen(true)}
-            className="text-[11px] ax-text-faint hover:text-[var(--ax-text-pure)] transition-colors cursor-pointer"
-          >
-            Conta
-          </button>
+      {/* Quiet Account & Sync Strip */}
+      <div className="px-4 py-2.5 border-t ax-hairline flex items-center justify-between gap-2 text-xs focus-dim">
+        <div className="min-w-0">
+          {data.settings.userName && <div className="ax-text-muted truncate leading-tight">{data.settings.userName}</div>}
+          <SyncIndicator onManualSync={() => useUIStore.getState().setForceAuthScreen(true)} />
         </div>
-      )}
+        <button
+          type="button"
+          onClick={() => useUIStore.getState().setForceAuthScreen(true)}
+          className="text-[11px] ax-text-faint hover:text-[var(--ax-text-pure)] transition-colors cursor-pointer shrink-0"
+        >
+          Conta
+        </button>
+      </div>
 
       {/* Focus Timer Dock */}
       <div id="timer-dock" className="p-4 border-t ax-hairline">

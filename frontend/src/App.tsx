@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from './lib/api';
+import { api, hasRemoteServer, subscribeRemoteData, syncWithServer } from './lib/api';
+import { readLocalDB } from './lib/offlineStore';
 import { detectLiveWeatherContext } from './lib/weather';
 import { TIMER_MODES, useUIStore } from './store/useUIStore';
 import { Sidebar } from './components/Sidebar';
@@ -47,11 +48,59 @@ export default function App() {
     setActiveTopicId,
   } = useUIStore();
 
-  const { data, isLoading, error } = useQuery({
+  const { data } = useQuery({
     queryKey: ['bootstrap'],
     queryFn: api.bootstrap,
-    staleTime: 10_000,
+    initialData: readLocalDB,
+    staleTime: 0,
   });
+
+  // Push merged remote state directly into React Query cache whenever background sync completes
+  useEffect(() => {
+    return subscribeRemoteData((merged) => {
+      qc.setQueryData(['bootstrap'], merged);
+    });
+  }, [qc]);
+
+  // Automatic bidirectional sync: on launch, reconnect, app foreground, and periodic poll
+  useEffect(() => {
+    const triggerSync = () => {
+      if (!hasRemoteServer()) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      void syncWithServer();
+    };
+
+    triggerSync();
+
+    const onOnline = () => {
+      triggerSync();
+    };
+    const onFocus = () => {
+      triggerSync();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        triggerSync();
+      }
+    };
+
+    window.addEventListener('online', onOnline);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        triggerSync();
+      }
+    }, 20_000);
+
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+      clearInterval(intervalId);
+    };
+  }, []);
 
   // Sync native mobile status bar with dark/light theme when running via Capacitor
   useEffect(() => {
@@ -78,7 +127,7 @@ export default function App() {
     };
   }, [setWeatherContext]);
 
-  // Keep active subject/topic IDs synced with backend data
+  // Keep active subject/topic IDs valid against synced data
   useEffect(() => {
     if (!data) return;
     if (data.subjects.length && !data.subjects.some((s) => s.id === useUIStore.getState().activeSubjectId)) {
@@ -89,7 +138,7 @@ export default function App() {
     }
   }, [data, setActiveSubjectId, setActiveTopicId]);
 
-  // Persistent Focus Timer interval — persists completed sessions to Go SQLite
+  // Persistent Focus Timer interval — saves completed sessions locally and syncs automatically
   useEffect(() => {
     if (!timerRunning) return;
     const id = setInterval(async () => {
@@ -117,7 +166,7 @@ export default function App() {
 
   const totalSec = TIMER_MODES[timerModeIndex].seconds;
   const elapsedPct = Math.min(100, Math.max(2, ((totalSec - timerRemainingSec) / totalSec) * 100));
-  const needsAuth = forceAuthScreen || (!isLoading && (!data || !data.settings.onboarded));
+  const needsAuth = forceAuthScreen || !data.settings.onboarded;
 
   return (
     <div
@@ -134,7 +183,7 @@ export default function App() {
       {/* Auth / Simplified Signup Flow after Splash */}
       {splashDone && needsAuth ? (
         <AuthScreen
-          initialName={data?.settings.userName ?? ''}
+          initialName={data.settings.userName ?? ''}
           onAuthenticated={() => setForceAuthScreen(false)}
         />
       ) : (
@@ -183,28 +232,14 @@ export default function App() {
           )}
 
           {/* Desktop Sidebar */}
-          {data && <Sidebar data={data} />}
+          <Sidebar data={data} />
 
           {/* Main Content Stage */}
           <div className="flex-1 flex flex-col min-w-0 w-full pb-24 md:pb-0 relative z-10">
-            {data && <MobileShell data={data} />}
+            <MobileShell data={data} />
 
             <main className="flex-1 min-w-0 w-full">
-              {error ? (
-                <div className="max-w-lg mx-auto px-6 py-20 text-center space-y-4">
-                  <h2 className="font-serif-editorial text-2xl ax-text-pure">Servidor indisponível</h2>
-                  <p className="text-xs ax-text-muted">
-                    Não foi possível conectar à API Go ({error instanceof Error ? error.message : 'erro de rede'}).
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setForceAuthScreen(true)}
-                    className="ax-pill-primary h-9 px-5 text-xs"
-                  >
-                    Configurar servidor
-                  </button>
-                </div>
-              ) : isLoading || !data || transitioning ? (
+              {transitioning ? (
                 <PageSkeleton view={view} />
               ) : (
                 <div key={view} className="ax-page-enter">
@@ -221,8 +256,8 @@ export default function App() {
           </div>
 
           {/* Global Overlays */}
-          {data && <CommandPalette data={data} />}
-          {data && <Modals data={data} />}
+          <CommandPalette data={data} />
+          <Modals data={data} />
         </>
       )}
 

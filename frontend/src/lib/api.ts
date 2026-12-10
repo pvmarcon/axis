@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import type {
   BootstrapResponse,
   Deadline,
@@ -9,8 +10,50 @@ import type {
   Subject,
   Topic,
 } from './types';
+import {
+  buildSyncPayload,
+  getMutationVersion,
+  localMutations,
+  readLocalDB,
+  replaceLocalDBFromServer,
+} from './offlineStore';
 
 const SERVER_URL_KEY = 'axis_server_url';
+
+export type SyncStatus = 'local-only' | 'offline' | 'syncing' | 'synced';
+
+let currentSyncStatus: SyncStatus = 'local-only';
+const statusListeners = new Set<(status: SyncStatus) => void>();
+const dataUpdatedListeners = new Set<(data: BootstrapResponse) => void>();
+
+function setSyncStatus(next: SyncStatus) {
+  if (currentSyncStatus === next) return;
+  currentSyncStatus = next;
+  for (const fn of statusListeners) fn(next);
+}
+
+export function getSyncStatus(): SyncStatus {
+  return currentSyncStatus;
+}
+
+export function subscribeSyncStatus(fn: (status: SyncStatus) => void): () => void {
+  statusListeners.add(fn);
+  fn(currentSyncStatus);
+  return () => statusListeners.delete(fn);
+}
+
+export function subscribeRemoteData(fn: (data: BootstrapResponse) => void): () => void {
+  dataUpdatedListeners.add(fn);
+  return () => dataUpdatedListeners.delete(fn);
+}
+
+export function isNativeApp(): boolean {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
 
 export function getApiBaseUrl(): string {
   try {
@@ -24,13 +67,30 @@ export function getApiBaseUrl(): string {
 }
 
 export function setApiBaseUrl(url: string) {
-  const clean = url.trim().replace(/\/+$/, '');
+  let clean = url.trim().replace(/\/+$/, '');
+  if (clean && !/^https?:\/\//i.test(clean)) {
+    clean = `http://${clean}`;
+  }
   try {
     if (clean) localStorage.setItem(SERVER_URL_KEY, clean);
     else localStorage.removeItem(SERVER_URL_KEY);
   } catch {
     // ignore
   }
+  if (!hasRemoteServer()) {
+    setSyncStatus('local-only');
+  }
+}
+
+/**
+ * On native Android/iOS (Capacitor), static assets are served from http://localhost,
+ * so relative /api calls would hit index.html. Remote sync is only active when an explicit
+ * sync URL is configured. On desktop web, same-origin /api is always available.
+ */
+export function hasRemoteServer(): boolean {
+  const base = getApiBaseUrl();
+  if (base) return true;
+  return !isNativeApp();
 }
 
 export function resolveFileUrl(path: string): string {
@@ -39,85 +99,303 @@ export function resolveFileUrl(path: string): string {
   return `${getApiBaseUrl()}${path}`;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function fetchJson<T>(path: string, init?: RequestInit, timeoutMs = 8000): Promise<T> {
   const fullUrl = `${getApiBaseUrl()}${path}`;
-  const res = await fetch(fullUrl, {
-    ...init,
-    headers: {
-      ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-      ...(init?.headers ?? {}),
-    },
-  });
-  if (!res.ok) {
-    const errBody = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error(errBody.error || `HTTP ${res.status}`);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const res = await fetch(fullUrl, {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+        ...(init?.headers ?? {}),
+      },
+    });
+
+    const contentType = res.headers.get('content-type') || '';
+    const isJson = contentType.toLowerCase().includes('application/json');
+
+    if (!res.ok) {
+      if (isJson) {
+        const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errBody.error || `Erro ${res.status}`);
+      }
+      throw new Error(`Não foi possível responder (${res.status})`);
+    }
+
+    if (res.status === 204) return undefined as T;
+    if (!isJson) {
+      throw new Error('Endereço de sincronização inválido');
+    }
+    return (await res.json()) as T;
+  } finally {
+    clearTimeout(timer);
   }
-  if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
+}
+
+let activeSyncPromise: Promise<BootstrapResponse> | null = null;
+let needsAnotherSync = false;
+let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Performs a transactional bidirectional LWW + tombstone sync with the server.
+ * Always resolves cleanly to the latest local state even if offline or unreachable.
+ */
+export async function syncWithServer(): Promise<BootstrapResponse> {
+  if (!hasRemoteServer()) {
+    setSyncStatus('local-only');
+    return readLocalDB();
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    setSyncStatus('offline');
+    return readLocalDB();
+  }
+
+  if (activeSyncPromise) {
+    needsAnotherSync = true;
+    return activeSyncPromise;
+  }
+
+  activeSyncPromise = (async () => {
+    setSyncStatus('syncing');
+    const versionAtStart = getMutationVersion();
+    try {
+      const payload = buildSyncPayload();
+      const merged = await fetchJson<BootstrapResponse>(
+        '/api/sync',
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        },
+        10000
+      );
+
+      const stored = replaceLocalDBFromServer(merged, versionAtStart);
+      setSyncStatus('synced');
+      for (const fn of dataUpdatedListeners) fn(stored);
+      return stored;
+    } catch {
+      setSyncStatus('offline');
+      return readLocalDB();
+    } finally {
+      activeSyncPromise = null;
+      if (needsAnotherSync) {
+        needsAnotherSync = false;
+        // Run follow-up sync for mutations made while the previous sync was in flight
+        void syncWithServer();
+      }
+    }
+  })();
+
+  return activeSyncPromise;
+}
+
+export function scheduleBackgroundSync(delayMs = 350) {
+  if (!hasRemoteServer()) {
+    setSyncStatus('local-only');
+    return;
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    setSyncStatus('offline');
+    return;
+  }
+  if (debounceTimer) clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    debounceTimer = null;
+    void syncWithServer();
+  }, delayMs);
+}
+
+/**
+ * Verifies connectivity to a user-provided sync URL (e.g. from mobile settings).
+ */
+export async function verifySyncEndpoint(url: string): Promise<boolean> {
+  const prev = getApiBaseUrl();
+  setApiBaseUrl(url);
+  if (!getApiBaseUrl()) {
+    setSyncStatus('local-only');
+    return true;
+  }
+  try {
+    const res = await fetchJson<{ status?: string }>('/api/health', { method: 'GET' }, 4500);
+    if (res?.status === 'ok') {
+      return true;
+    }
+    setApiBaseUrl(prev);
+    return false;
+  } catch {
+    setApiBaseUrl(prev);
+    return false;
+  }
 }
 
 export const api = {
-  bootstrap: () => request<BootstrapResponse>('/api/bootstrap'),
-
-  updateSettings: (payload: Partial<Settings>) =>
-    request<Settings>('/api/settings', { method: 'PATCH', body: JSON.stringify(payload) }),
-
-  createSubject: (payload: { name: string; category: string; weeklyGoalH?: number; modules?: string[] }) =>
-    request<Subject>('/api/subjects', { method: 'POST', body: JSON.stringify(payload) }),
-
-  deleteSubject: (id: string) => request<void>(`/api/subjects/${id}`, { method: 'DELETE' }),
-
-  createTopic: (payload: { subjectId: string; title: string; status?: string; dueDate?: string; todayQueue?: boolean }) =>
-    request<Topic>('/api/topics', { method: 'POST', body: JSON.stringify(payload) }),
-
-  updateTopic: (
-    id: string,
-    payload: Partial<Pick<Topic, 'title' | 'status' | 'nextReview' | 'dueDate' | 'todayQueue' | 'doneToday' | 'noteHtml'>>
-  ) => request<Topic>(`/api/topics/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
-
-  deleteTopic: (id: string) => request<void>(`/api/topics/${id}`, { method: 'DELETE' }),
-
-  createResource: (topicId: string, payload: { type?: string; title: string; url?: string; meta?: string }) =>
-    request<Resource>(`/api/topics/${topicId}/resources`, { method: 'POST', body: JSON.stringify(payload) }),
-
-  uploadPDF: (topicId: string, file: File) => {
-    const form = new FormData();
-    form.append('file', file);
-    return request<Resource>(`/api/topics/${topicId}/upload`, { method: 'POST', body: form });
+  bootstrap: async (): Promise<BootstrapResponse> => {
+    const local = readLocalDB();
+    if (!hasRemoteServer()) {
+      setSyncStatus('local-only');
+    }
+    return local;
   },
 
-  deleteResource: (id: string) => request<void>(`/api/resources/${id}`, { method: 'DELETE' }),
+  updateSettings: async (payload: Partial<Settings>): Promise<Settings> => {
+    const updated = localMutations.updateSettings(payload);
+    scheduleBackgroundSync(100);
+    return updated;
+  },
 
-  createFlashcard: (payload: { subjectId?: string; topicId: string; front: string; back: string }) =>
-    request<Flashcard>('/api/flashcards', { method: 'POST', body: JSON.stringify(payload) }),
+  createSubject: async (payload: {
+    name: string;
+    category: string;
+    weeklyGoalH?: number;
+    modules?: string[];
+  }): Promise<Subject> => {
+    const sub = localMutations.createSubject(payload);
+    scheduleBackgroundSync();
+    return sub;
+  },
 
-  reviewFlashcard: (id: string, rating: 1 | 2 | 3 | 4) =>
-    request<{ id: string; nextReviewAt: string; humanLabel: string; intervalDays: number }>(`/api/flashcards/${id}/review`, {
-      method: 'POST',
-      body: JSON.stringify({ rating }),
-    }),
+  deleteSubject: async (id: string): Promise<void> => {
+    localMutations.deleteSubject(id);
+    scheduleBackgroundSync();
+  },
 
-  deleteFlashcard: (id: string) => request<void>(`/api/flashcards/${id}`, { method: 'DELETE' }),
+  createTopic: async (payload: {
+    subjectId: string;
+    title: string;
+    status?: string;
+    dueDate?: string;
+    todayQueue?: boolean;
+  }): Promise<Topic> => {
+    const topic = localMutations.createTopic(payload);
+    scheduleBackgroundSync();
+    return topic;
+  },
 
-  createInbox: (payload: { title: string; url?: string; type?: string }) =>
-    request<InboxItem>('/api/inbox', { method: 'POST', body: JSON.stringify(payload) }),
+  updateTopic: async (
+    id: string,
+    payload: Partial<Pick<Topic, 'title' | 'status' | 'nextReview' | 'dueDate' | 'todayQueue' | 'doneToday' | 'noteHtml'>>
+  ): Promise<Topic> => {
+    const topic = localMutations.updateTopic(id, payload);
+    scheduleBackgroundSync(600);
+    return topic;
+  },
 
-  triageInbox: (id: string, topicId: string) =>
-    request<{ resourceId: string; topicId: string }>(`/api/inbox/${id}/triage`, {
-      method: 'POST',
-      body: JSON.stringify({ topicId }),
-    }),
+  deleteTopic: async (id: string): Promise<void> => {
+    localMutations.deleteTopic(id);
+    scheduleBackgroundSync();
+  },
 
-  deleteInbox: (id: string) => request<void>(`/api/inbox/${id}`, { method: 'DELETE' }),
+  createResource: async (
+    topicId: string,
+    payload: { type?: string; title: string; url?: string; meta?: string }
+  ): Promise<Resource> => {
+    const res = localMutations.createResource(topicId, payload);
+    scheduleBackgroundSync();
+    return res;
+  },
 
-  createDeadline: (payload: { subjectId: string; title: string; date: string; type?: string; urgent?: boolean }) =>
-    request<Deadline>('/api/deadlines', { method: 'POST', body: JSON.stringify(payload) }),
+  uploadPDF: async (topicId: string, file: File): Promise<Resource> => {
+    if (!hasRemoteServer()) {
+      throw new Error('Conecte um endereço de sincronização para anexar arquivos PDF');
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new Error('Conecte-se à rede para enviar arquivos PDF');
+    }
+    // Ensure the topic exists on the server before attaching a binary PDF
+    await syncWithServer();
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetchJson<Resource>(`/api/topics/${topicId}/upload`, { method: 'POST', body: form }, 30000);
+    localMutations.addUploadedResource(topicId, res);
+    scheduleBackgroundSync(200);
+    return res;
+  },
 
-  updateDeadline: (id: string, payload: Partial<Pick<Deadline, 'title' | 'date' | 'urgent' | 'done'>>) =>
-    request<Deadline>(`/api/deadlines/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteResource: async (id: string): Promise<void> => {
+    localMutations.deleteResource(id);
+    scheduleBackgroundSync();
+  },
 
-  deleteDeadline: (id: string) => request<void>(`/api/deadlines/${id}`, { method: 'DELETE' }),
+  createFlashcard: async (payload: {
+    subjectId?: string;
+    topicId: string;
+    front: string;
+    back: string;
+  }): Promise<Flashcard> => {
+    const card = localMutations.createFlashcard(payload);
+    scheduleBackgroundSync();
+    return card;
+  },
 
-  logSession: (payload: { topicId?: string; subjectId?: string; durationMin: number; mode: string }) =>
-    request<StatsResponse>('/api/sessions', { method: 'POST', body: JSON.stringify(payload) }),
+  reviewFlashcard: async (
+    id: string,
+    rating: 1 | 2 | 3 | 4
+  ): Promise<{ id: string; nextReviewAt: string; humanLabel: string; intervalDays: number }> => {
+    const res = localMutations.reviewFlashcard(id, rating);
+    scheduleBackgroundSync();
+    return res;
+  },
+
+  deleteFlashcard: async (id: string): Promise<void> => {
+    localMutations.deleteFlashcard(id);
+    scheduleBackgroundSync();
+  },
+
+  createInbox: async (payload: { title: string; url?: string; type?: string }): Promise<InboxItem> => {
+    const item = localMutations.createInbox(payload);
+    scheduleBackgroundSync();
+    return item;
+  },
+
+  triageInbox: async (id: string, topicId: string): Promise<{ resourceId: string; topicId: string }> => {
+    const res = localMutations.triageInbox(id, topicId);
+    scheduleBackgroundSync();
+    return res;
+  },
+
+  deleteInbox: async (id: string): Promise<void> => {
+    localMutations.deleteInbox(id);
+    scheduleBackgroundSync();
+  },
+
+  createDeadline: async (payload: {
+    subjectId: string;
+    title: string;
+    date: string;
+    type?: string;
+    urgent?: boolean;
+  }): Promise<Deadline> => {
+    const dl = localMutations.createDeadline(payload);
+    scheduleBackgroundSync();
+    return dl;
+  },
+
+  updateDeadline: async (
+    id: string,
+    payload: Partial<Pick<Deadline, 'title' | 'date' | 'urgent' | 'done'>>
+  ): Promise<Deadline> => {
+    const dl = localMutations.updateDeadline(id, payload);
+    scheduleBackgroundSync();
+    return dl;
+  },
+
+  deleteDeadline: async (id: string): Promise<void> => {
+    localMutations.deleteDeadline(id);
+    scheduleBackgroundSync();
+  },
+
+  logSession: async (payload: {
+    topicId?: string;
+    subjectId?: string;
+    durationMin: number;
+    mode: string;
+  }): Promise<StatsResponse> => {
+    const stats = localMutations.logSession(payload);
+    scheduleBackgroundSync();
+    return stats;
+  },
 };

@@ -2,6 +2,7 @@ export interface Settings {
   userName: string;
   dailyGoalMin: number;
   onboarded: boolean;
+  updatedAt?: string;
 }
 
 export interface Subject {
@@ -13,6 +14,7 @@ export interface Subject {
   studiedWeekH: number;
   topicCount: number;
   doneCount: number;
+  updatedAt?: string;
   createdAt: string;
 }
 
@@ -25,6 +27,7 @@ export interface Resource {
   filePath?: string;
   meta: string;
   sizeBytes: number;
+  updatedAt?: string;
   createdAt: string;
 }
 
@@ -55,6 +58,7 @@ export interface Flashcard {
   lapses: number;
   nextReviewAt: string;
   due: boolean;
+  updatedAt?: string;
   createdAt: string;
 }
 
@@ -64,6 +68,7 @@ export interface InboxItem {
   title: string;
   url: string;
   meta: string;
+  updatedAt?: string;
   createdAt: string;
 }
 
@@ -75,6 +80,7 @@ export interface Deadline {
   type: string;
   urgent: boolean;
   done: boolean;
+  updatedAt?: string;
   createdAt: string;
 }
 
@@ -87,6 +93,13 @@ export interface StudySession {
   durationMin: number;
   mode: string;
   startedAt: string;
+  updatedAt?: string;
+}
+
+export interface Tombstone {
+  entity: string;
+  id: string;
+  deletedAt: string;
 }
 
 export interface ChartPoint {
@@ -134,5 +147,19 @@ export interface BootstrapResponse {
   flashcards: Flashcard[];
   inbox: InboxItem[];
   deadlines: Deadline[];
+  sessions: StudySession[];
+  tombstones: Tombstone[];
   stats: StatsResponse;
+  serverTime?: string;
+}
+
+export interface SyncRequest {
+  settings?: Settings;
+  subjects: Subject[];
+  topics: Topic[];
+  flashcards: Flashcard[];
+  inbox: InboxItem[];
+  deadlines: Deadline[];
+  sessions: StudySession[];
+  tombstones: Tombstone[];
 }
