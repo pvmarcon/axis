@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import type { AtmosphereKey } from '../lib/atmospheres';
+import { isRainAtmosphere, type AtmosphereKey } from '../lib/atmospheres';
 
 export function WeatherFx({ atmosphere }: { atmosphere: AtmosphereKey }) {
   const stars = useMemo(() => {
@@ -17,12 +17,12 @@ export function WeatherFx({ atmosphere }: { atmosphere: AtmosphereKey }) {
 
   const drops = useMemo(
     () =>
-      Array.from({ length: 46 }, (_, i) => ({
+      Array.from({ length: 48 }, (_, i) => ({
         left: ((i * 29 + 5) % 104) - 2,
         height: 28 + (i % 5) * 14,
         dur: (0.85 + (i % 6) * 0.19).toFixed(2),
         del: (-((i * 0.17) % 2.1)).toFixed(2),
-        op: (0.22 + (i % 4) * 0.11).toFixed(2),
+        op: (0.24 + (i % 4) * 0.11).toFixed(2),
       })),
     []
   );
@@ -52,7 +52,7 @@ export function WeatherFx({ atmosphere }: { atmosphere: AtmosphereKey }) {
     );
   }
 
-  if (atmosphere === 'afternoon-rain') {
+  if (isRainAtmosphere(atmosphere)) {
     return (
       <div className="ax-weather-fx" aria-hidden="true">
         {drops.map((d, idx) => (

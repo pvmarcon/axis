@@ -1,9 +1,13 @@
 export type AtmosphereKey =
   | 'night-clear'
+  | 'night-rain'
   | 'afternoon-rain'
   | 'morning-sun'
+  | 'morning-rain'
   | 'dusk-warm'
-  | 'dawn-aurora';
+  | 'dusk-rain'
+  | 'dawn-aurora'
+  | 'dawn-rain';
 
 export interface AtmosphereDef {
   key: AtmosphereKey;
@@ -22,6 +26,17 @@ export const ATMOSPHERES: Record<AtmosphereKey, AtmosphereDef> = {
       'Boa noite. Vamos aprofundar.',
       'O melhor foco nasce no escuro.',
       'Calma noturna para pensar claro.',
+    ],
+  },
+  'night-rain': {
+    key: 'night-rain',
+    shortLabel: 'Noite · Chuva',
+    label: 'Noite · Chuva',
+    phrases: [
+      'Noite de chuva, ritmo calmo.',
+      'Chuva lá fora, clareza aqui.',
+      'Boa noite. A chuva embala o foco.',
+      'Noite chuvosa pede estudo sem pressa.',
     ],
   },
   'afternoon-rain': {
@@ -46,6 +61,17 @@ export const ATMOSPHERES: Record<AtmosphereKey, AtmosphereDef> = {
       'Um bom começo rende o dia todo.',
     ],
   },
+  'morning-rain': {
+    key: 'morning-rain',
+    shortLabel: 'Manhã · Chuva',
+    label: 'Manhã · Chuva',
+    phrases: [
+      'Manhã chuvosa, café quente e foco.',
+      'Chuva cedo deixa o ritmo calmo.',
+      'Céu fechado, mente bem aberta.',
+      'Bom dia. Chuva boa para aprofundar.',
+    ],
+  },
   'dusk-warm': {
     key: 'dusk-warm',
     shortLabel: 'Entardecer',
@@ -55,6 +81,17 @@ export const ATMOSPHERES: Record<AtmosphereKey, AtmosphereDef> = {
       'O dia esfria, a memória fixa.',
       'Fim de tarde, foco sereno.',
       'Hora de consolidar o essencial.',
+    ],
+  },
+  'dusk-rain': {
+    key: 'dusk-rain',
+    shortLabel: 'Entardecer · Chuva',
+    label: 'Entardecer · Chuva',
+    phrases: [
+      'Chuva ao cair da tarde, mente serena.',
+      'Fim de tarde chuvoso para revisar.',
+      'O dia fecha com chuva e silêncio.',
+      'Chuva no crepúsculo fixa o que importa.',
     ],
   },
   'dawn-aurora': {
@@ -68,13 +105,34 @@ export const ATMOSPHERES: Record<AtmosphereKey, AtmosphereDef> = {
       'Na madrugada, tudo fica nítido.',
     ],
   },
+  'dawn-rain': {
+    key: 'dawn-rain',
+    shortLabel: 'Madrugada · Chuva',
+    label: 'Madrugada · Chuva',
+    phrases: [
+      'Chuva na madrugada, silêncio dobrado.',
+      'Madrugada chuvosa, foco inteiro.',
+      'Só a chuva lá fora e o estudo aqui.',
+      'Na madrugada chuvosa, tudo desacelera.',
+    ],
+  },
 };
+
+export function isRainAtmosphere(key: AtmosphereKey): boolean {
+  return (
+    key === 'dawn-rain' ||
+    key === 'morning-rain' ||
+    key === 'afternoon-rain' ||
+    key === 'dusk-rain' ||
+    key === 'night-rain'
+  );
+}
 
 export function detectDefaultAtmosphere(): AtmosphereKey {
   const hour = new Date().getHours();
   if (hour >= 0 && hour < 5) return 'dawn-aurora';
   if (hour >= 5 && hour < 12) return 'morning-sun';
-  if (hour >= 12 && hour < 17) return 'afternoon-rain';
+  if (hour >= 12 && hour < 17) return 'morning-sun';
   if (hour >= 17 && hour < 20) return 'dusk-warm';
   return 'night-clear';
 }

@@ -110,17 +110,25 @@ export default function App() {
       .catch(() => {});
   }, [theme]);
 
-  // Automatic real-time clock & Open-Meteo weather atmosphere (refreshes every 15 min)
+  // Automatic real-time clock & Open-Meteo weather atmosphere (refreshes every 10 min & on reconnect)
   useEffect(() => {
     let active = true;
     const syncWeather = async () => {
       const ctx = await detectLiveWeatherContext();
       if (active) setWeatherContext(ctx.atmosphere, ctx.conditionLabel);
     };
-    syncWeather();
-    const id = setInterval(syncWeather, 15 * 60 * 1000);
+    void syncWeather();
+    const onOnline = () => void syncWeather();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void syncWeather();
+    };
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVis);
+    const id = setInterval(() => void syncWeather(), 10 * 60 * 1000);
     return () => {
       active = false;
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVis);
       clearInterval(id);
     };
   }, [setWeatherContext]);
