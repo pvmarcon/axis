@@ -43,6 +43,7 @@ interface UIState {
   timerRemainingSec: number;
   timerElapsedSec: number;
   timerTopicId: string;
+  focusBarCollapsed: boolean;
 
   toggleTheme: () => void;
   setWeatherContext: (atmosphere: AtmosphereKey, weatherLabel: string) => void;
@@ -52,6 +53,7 @@ interface UIState {
   setActiveSubjectId: (id: string) => void;
   setActiveTopicId: (id: string) => void;
   toggleImmersive: () => void;
+  toggleFocusBarCollapsed: () => void;
   setCmdOpen: (v: boolean) => void;
   setMobileDrawerOpen: (v: boolean) => void;
   setModal: (m: ModalKind) => void;
@@ -61,6 +63,7 @@ interface UIState {
   pauseTimer: () => void;
   resetTimer: () => void;
   cycleTimerMode: () => void;
+  selectTimerMode: (idx: number, keepRunning?: boolean) => void;
   tickTimer: () => { completed: boolean; loggedMin: number; modeName: string; topicId: string };
 }
 
@@ -89,6 +92,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   timerRemainingSec: TIMER_MODES[0].seconds,
   timerElapsedSec: 0,
   timerTopicId: '',
+  focusBarCollapsed: false,
 
   toggleTheme: () => set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' })),
   setWeatherContext: (atmosphere, weatherLabel) => set({ atmosphere, weatherLabel }),
@@ -115,6 +119,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   setActiveSubjectId: (id) => set({ activeSubjectId: id }),
   setActiveTopicId: (id) => set({ activeTopicId: id }),
   toggleImmersive: () => set((s) => ({ immersive: !s.immersive })),
+  toggleFocusBarCollapsed: () => set((s) => ({ focusBarCollapsed: !s.focusBarCollapsed })),
   setCmdOpen: (v) => set({ cmdOpen: v }),
   setMobileDrawerOpen: (v) => set({ mobileDrawerOpen: v }),
   setModal: (m) => set({ modal: m }),
@@ -128,6 +133,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   startTimer: (topicId) =>
     set((s) => ({
       timerRunning: true,
+      focusBarCollapsed: false,
       timerTopicId: topicId ?? s.timerTopicId,
     })),
 
@@ -150,6 +156,17 @@ export const useUIStore = create<UIState>((set, get) => ({
         timerModeIndex: nextIdx,
         timerElapsedSec: 0,
         timerRemainingSec: TIMER_MODES[nextIdx].seconds,
+      };
+    }),
+
+  selectTimerMode: (idx, keepRunning = true) =>
+    set((s) => {
+      const safeIdx = Math.max(0, Math.min(TIMER_MODES.length - 1, idx));
+      return {
+        timerRunning: keepRunning ? s.timerRunning : false,
+        timerModeIndex: safeIdx,
+        timerElapsedSec: 0,
+        timerRemainingSec: TIMER_MODES[safeIdx].seconds,
       };
     }),
 

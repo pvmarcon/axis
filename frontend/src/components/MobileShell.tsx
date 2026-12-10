@@ -55,7 +55,7 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
     <>
       {/* Mobile Header */}
       <header
-        className="ax-mobile-header md:hidden min-h-16 px-4 py-1.5 flex items-center justify-between border-b ax-hairline sticky top-0 z-20 safe-top"
+        className="ax-mobile-header md:hidden min-h-16 px-4 py-1.5 flex items-center justify-between border-b ax-hairline sticky z-20 safe-top"
         style={{ background: 'var(--ax-header)', backdropFilter: 'blur(15px)' }}
       >
         <div className="flex items-center gap-2.5 min-w-0">

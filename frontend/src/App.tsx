@@ -4,9 +4,10 @@ import { api, hasRemoteServer, subscribeRemoteData, syncWithServer } from './lib
 import { readLocalDB } from './lib/offlineStore';
 import { useFluidScroll } from './lib/useFluidScroll';
 import { detectLiveWeatherContext } from './lib/weather';
-import { TIMER_MODES, useUIStore } from './store/useUIStore';
+import { useUIStore } from './store/useUIStore';
 import { Sidebar } from './components/Sidebar';
 import { MobileShell } from './components/MobileShell';
+import { FocusHeader } from './components/FocusHeader';
 import { PageSkeleton } from './components/Skeletons';
 import { CommandPalette } from './components/CommandPalette';
 import { Modals } from './components/Modals';
@@ -21,10 +22,6 @@ import { SchedulePage } from './pages/SchedulePage';
 import { StatsPage } from './pages/StatsPage';
 import { SettingsPage } from './pages/SettingsPage';
 
-function formatClock(sec: number) {
-  return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
-}
-
 export default function App() {
   const qc = useQueryClient();
   const {
@@ -38,13 +35,10 @@ export default function App() {
     view,
     transitioning,
     immersive,
-    toggleImmersive,
     toast,
     showToast,
     timerRunning,
-    timerModeIndex,
-    timerRemainingSec,
-    pauseTimer,
+    focusBarCollapsed,
     tickTimer,
     setActiveSubjectId,
     setActiveTopicId,
@@ -168,9 +162,8 @@ export default function App() {
     setSplashDone(true);
   }, [setSplashDone]);
 
-  const totalSec = TIMER_MODES[timerModeIndex].seconds;
-  const elapsedPct = Math.min(100, Math.max(2, ((totalSec - timerRemainingSec) / totalSec) * 100));
   const needsAuth = forceAuthScreen || !data.settings.onboarded;
+  const focusBarState = !timerRunning ? 'hidden' : focusBarCollapsed ? 'slim' : 'full';
 
   return (
     <div
@@ -178,8 +171,9 @@ export default function App() {
       data-theme={theme}
       data-atmosphere={atmosphere}
       data-focus={timerRunning ? 'active' : 'idle'}
+      data-focus-bar={focusBarState}
       data-immersive={immersive ? 'true' : 'false'}
-      className="flex min-h-screen w-full text-[14px]"
+      className="flex flex-col min-h-screen w-full text-[14px]"
     >
       {/* Initial Splash Screen (Web + Mobile) */}
       {!splashDone && <SplashScreen onComplete={handleSplashComplete} />}
@@ -192,72 +186,38 @@ export default function App() {
         />
       ) : (
         <>
-          {/* Top Focus Progress Beam */}
-          <div id="focus-progress-track">
-            <div id="focus-progress-bar" style={{ width: `${elapsedPct}%` }} />
-          </div>
-
           {/* Ambient Focus Wash */}
           <div id="focus-ambient-layer" />
 
-          {/* Floating Focus Mode Pill */}
-          {timerRunning && (
-            <div className="fixed top-3 left-1/2 -translate-x-1/2 z-40 ax-glass rounded-full pl-3.5 pr-2 py-1.5 flex items-center gap-2.5 ax-reveal">
-              <span className="flex items-center gap-2 text-xs">
-                <span className="relative flex h-2 w-2">
-                  <span
-                    className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-                    style={{ background: 'var(--atmo-accent-light)' }}
-                  />
-                  <span className="relative inline-flex rounded-full h-2 w-2" style={{ background: 'var(--atmo-accent-light)' }} />
-                </span>
-                <span className="ax-text-muted hidden sm:inline">Modo foco</span>
-                <span className="font-mono-code ax-text-pure">{formatClock(timerRemainingSec)}</span>
-              </span>
-              <div className="h-3.5 w-[1px] bg-[var(--ax-hairline-strong)] hidden md:block" />
-              <button
-                type="button"
-                onClick={toggleImmersive}
-                className="h-6 px-2.5 rounded-full text-[11px] ax-text-muted hover:text-[var(--ax-text-pure)] hover:bg-[var(--ax-ghost)] transition-colors hidden md:inline-flex items-center cursor-pointer"
-              >
-                {immersive ? 'Mostrar menu' : 'Imersivo'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  pauseTimer();
-                  showToast('Modo foco pausado');
-                }}
-                className="ax-pill-primary h-6 px-2.5 text-[11px]"
-              >
-                Pausar
-              </button>
+          {/* Full-Width Push-Down Focus Header (expands & collapses smoothly) */}
+          <FocusHeader data={data} />
+
+          {/* Main App Shell pushed cleanly beneath FocusHeader */}
+          <div className="flex flex-1 min-w-0 w-full">
+            {/* Desktop Sidebar */}
+            <Sidebar data={data} />
+
+            {/* Main Content Stage */}
+            <div className="flex-1 flex flex-col min-w-0 w-full pb-24 md:pb-0 relative z-10">
+              <MobileShell data={data} />
+
+              <main className="flex-1 min-w-0 w-full">
+                {transitioning ? (
+                  <PageSkeleton view={view} />
+                ) : (
+                  <div key={view} className="ax-page-enter">
+                    {view === 'today' && <TodayPage data={data} />}
+                    {view === 'subject' && <SubjectPage data={data} />}
+                    {view === 'topic' && <TopicWorkspacePage data={data} />}
+                    {view === 'reviews' && <ReviewsPage data={data} />}
+                    {view === 'inbox' && <InboxPage data={data} />}
+                    {view === 'schedule' && <SchedulePage data={data} />}
+                    {view === 'stats' && <StatsPage data={data} />}
+                    {view === 'settings' && <SettingsPage data={data} />}
+                  </div>
+                )}
+              </main>
             </div>
-          )}
-
-          {/* Desktop Sidebar */}
-          <Sidebar data={data} />
-
-          {/* Main Content Stage */}
-          <div className="flex-1 flex flex-col min-w-0 w-full pb-24 md:pb-0 relative z-10">
-            <MobileShell data={data} />
-
-            <main className="flex-1 min-w-0 w-full">
-              {transitioning ? (
-                <PageSkeleton view={view} />
-              ) : (
-                <div key={view} className="ax-page-enter">
-                  {view === 'today' && <TodayPage data={data} />}
-                  {view === 'subject' && <SubjectPage data={data} />}
-                  {view === 'topic' && <TopicWorkspacePage data={data} />}
-                  {view === 'reviews' && <ReviewsPage data={data} />}
-                  {view === 'inbox' && <InboxPage data={data} />}
-                  {view === 'schedule' && <SchedulePage data={data} />}
-                  {view === 'stats' && <StatsPage data={data} />}
-                  {view === 'settings' && <SettingsPage data={data} />}
-                </div>
-              )}
-            </main>
           </div>
 
           {/* Global Overlays */}

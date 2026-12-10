@@ -66,7 +66,7 @@ export function Sidebar({ data }: { data: BootstrapResponse }) {
   return (
     <aside
       id="desktop-sidebar"
-      className="ax-sidebar hidden md:flex flex-col w-[244px] shrink-0 border-r h-screen sticky top-0 select-none z-10"
+      className="ax-sidebar hidden md:flex flex-col w-[244px] shrink-0 border-r sticky select-none z-10"
     >
       {/* Brand Header */}
       <div className="h-16 px-5 flex items-center justify-between focus-dim">
