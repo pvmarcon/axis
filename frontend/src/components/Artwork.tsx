@@ -4,15 +4,17 @@ export function AxisMark({ className = 'w-5 h-5' }: { className?: string }) {
   return (
     <svg
       className={className}
-      viewBox="0 0 24 24"
+      viewBox="0 0 64 64"
       fill="none"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
     >
-      <line x1="12" y1="3" x2="12" y2="21" />
-      <line x1="5" y1="12" x2="19" y2="12" />
-      <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+      <line x1="32" y1="8" x2="32" y2="56" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" opacity="0.45" />
+      <line x1="8" y1="32" x2="56" y2="32" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" opacity="0.45" />
+      <path
+        d="M32 16 L35.6 28.4 L48 32 L35.6 35.6 L32 48 L28.4 35.6 L16 32 L28.4 28.4 Z"
+        fill="currentColor"
+      />
     </svg>
   );
 }
