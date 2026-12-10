@@ -146,23 +146,48 @@ export function Sidebar({ data }: { data: BootstrapResponse }) {
           </button>
         </div>
         <div className="space-y-0.5">
-          {data.subjects.map((sub) => {
-            const pct = sub.topicCount ? Math.round((sub.doneCount / sub.topicCount) * 100) : 0;
-            const active = (view === 'subject' || view === 'topic') && activeSubjectId === sub.id;
-            return (
-              <button
-                key={sub.id}
-                type="button"
-                onClick={() => goToView('subject', { subjectId: sub.id })}
-                className={`ax-nav-link w-full h-9 px-3 flex items-center justify-between text-[13.5px] ${active ? 'is-active' : ''}`}
-              >
-                <span className="truncate">{sub.name}</span>
-                <span className="font-mono-code text-[11px] ax-text-faint ml-2">{pct}%</span>
-              </button>
-            );
-          })}
+          {data.subjects.length > 0 ? (
+            data.subjects.map((sub) => {
+              const pct = sub.topicCount ? Math.round((sub.doneCount / sub.topicCount) * 100) : 0;
+              const active = (view === 'subject' || view === 'topic') && activeSubjectId === sub.id;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => goToView('subject', { subjectId: sub.id })}
+                  className={`ax-nav-link w-full h-9 px-3 flex items-center justify-between text-[13.5px] ${active ? 'is-active' : ''}`}
+                >
+                  <span className="truncate">{sub.name}</span>
+                  <span className="font-mono-code text-[11px] ax-text-faint ml-2">{pct}%</span>
+                </button>
+              );
+            })
+          ) : (
+            <button
+              type="button"
+              onClick={() => setModal({ type: 'new-subject' })}
+              className="ax-nav-link w-full h-9 px-3 flex items-center gap-2 text-xs ax-text-faint"
+            >
+              <Plus className="w-3.5 h-3.5" strokeWidth={1.5} />
+              Adicionar primeira matéria
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Quiet Account Strip */}
+      {data.settings.userName && (
+        <div className="px-4 py-2 border-t ax-hairline flex items-center justify-between text-xs focus-dim">
+          <span className="ax-text-muted truncate">{data.settings.userName}</span>
+          <button
+            type="button"
+            onClick={() => useUIStore.getState().setForceAuthScreen(true)}
+            className="text-[11px] ax-text-faint hover:text-[var(--ax-text-pure)] transition-colors cursor-pointer"
+          >
+            Conta
+          </button>
+        </div>
+      )}
 
       {/* Focus Timer Dock */}
       <div id="timer-dock" className="p-4 border-t ax-hairline">

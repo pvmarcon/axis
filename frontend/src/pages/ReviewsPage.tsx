@@ -51,15 +51,18 @@ export function ReviewsPage({ data }: { data: BootstrapResponse }) {
   const pct = total ? Math.round((completedInSession / total) * 100) : 100;
 
   if (!card) {
+    const isEmpty = data.flashcards.length === 0;
     return (
       <div className="max-w-2xl mx-auto px-5 py-14 text-center space-y-6">
         <ThresholdDoorSVG />
         <div className="space-y-2.5 max-w-md mx-auto">
           <h1 className="font-serif-editorial text-[32px] leading-[1.2] tracking-[-0.02em] ax-text-pure">
-            Revisões concluídas.
+            {isEmpty ? 'Nenhum flashcard ainda.' : 'Revisões concluídas.'}
           </h1>
           <p className="text-sm ax-text-body leading-relaxed">
-            Todos os cards pendentes foram reagendados no banco SQLite. Sua retenção permanece estável.
+            {isEmpty
+              ? 'Crie uma matéria e abra um tópico para adicionar seus primeiros flashcards de revisão espaçada.'
+              : 'Todos os cards pendentes foram reagendados no banco SQLite. Sua retenção permanece estável.'}
           </p>
         </div>
         <div className="flex flex-wrap justify-center gap-3 pt-2">

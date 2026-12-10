@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { ExternalLink, PanelRight, Trash2, Upload } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api } from '../lib/api';
+import { api, resolveFileUrl } from '../lib/api';
 import type { BootstrapResponse } from '../lib/types';
 import { useUIStore } from '../store/useUIStore';
 import { TiptapEditor } from '../components/TiptapEditor';
@@ -60,7 +60,7 @@ export function TopicWorkspacePage({ data }: { data: BootstrapResponse }) {
   const showPdfDesktop = Boolean(pdfResource) && splitView;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-6.2rem)] md:h-[calc(100vh-2.6rem)]">
+    <div className="flex flex-col h-[calc(100vh-3.5rem)] md:h-screen">
       <input ref={fileInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={handlePdfUpload} />
 
       {/* Topbar */}
@@ -187,7 +187,7 @@ export function TopicWorkspacePage({ data }: { data: BootstrapResponse }) {
                   + PDF
                 </button>
                 <a
-                  href={pdfResource.url}
+                  href={resolveFileUrl(pdfResource.url)}
                   target="_blank"
                   rel="noreferrer"
                   className="ax-text-muted hover:text-[var(--ax-text-pure)]"
@@ -198,7 +198,7 @@ export function TopicWorkspacePage({ data }: { data: BootstrapResponse }) {
               </div>
             </div>
             <div className="flex-1 min-h-0 bg-[#18181b]">
-              <iframe title={pdfResource.title} src={pdfResource.url} className="w-full h-full border-0" />
+              <iframe title={pdfResource.title} src={resolveFileUrl(pdfResource.url)} className="w-full h-full border-0" />
             </div>
           </div>
         )}

@@ -52,7 +52,7 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
     <>
       {/* Mobile Header */}
       <header
-        className="md:hidden h-14 px-3.5 flex items-center justify-between border-b ax-hairline sticky top-0 z-20"
+        className="md:hidden min-h-14 px-3.5 flex items-center justify-between border-b ax-hairline sticky top-0 z-20 safe-top"
         style={{ background: 'var(--ax-header)', backdropFilter: 'blur(15px)' }}
       >
         <div className="flex items-center gap-2 min-w-0">
@@ -88,7 +88,7 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
       {mobileDrawerOpen && (
         <div className="md:hidden fixed inset-0 z-50">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" onClick={() => setMobileDrawerOpen(false)} />
-          <div className="relative w-[276px] max-w-[84vw] h-full ax-sidebar border-r flex flex-col ax-reveal">
+          <div className="relative w-[276px] max-w-[84vw] h-full ax-sidebar border-r flex flex-col ax-reveal safe-top safe-bottom">
             <div className="h-14 px-4 flex items-center justify-between border-b ax-hairline">
               <div className="flex items-center gap-2">
                 <AxisMark className="w-4 h-4 ax-text-pure" />
@@ -126,19 +126,47 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
               <div>
                 <div className="px-3 mb-2 text-[11px] uppercase tracking-[0.06em] ax-text-faint">Matérias</div>
                 <div className="space-y-0.5">
-                  {data.subjects.map((sub) => (
+                  {data.subjects.length > 0 ? (
+                    data.subjects.map((sub) => (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        onClick={() => goToView('subject', { subjectId: sub.id })}
+                        className="ax-nav-link w-full h-9 px-3 flex items-center justify-between text-[13.5px]"
+                      >
+                        <span className="truncate">{sub.name}</span>
+                      </button>
+                    ))
+                  ) : (
                     <button
-                      key={sub.id}
                       type="button"
-                      onClick={() => goToView('subject', { subjectId: sub.id })}
-                      className="ax-nav-link w-full h-9 px-3 flex items-center justify-between text-[13.5px]"
+                      onClick={() => {
+                        setMobileDrawerOpen(false);
+                        useUIStore.getState().setModal({ type: 'new-subject' });
+                      }}
+                      className="ax-nav-link w-full h-9 px-3 flex items-center text-xs ax-text-faint"
                     >
-                      <span className="truncate">{sub.name}</span>
+                      + Primeira matéria
                     </button>
-                  ))}
+                  )}
                 </div>
               </div>
             </div>
+            {data.settings.userName && (
+              <div className="px-4 py-2.5 border-t ax-hairline flex items-center justify-between text-xs">
+                <span className="ax-text-muted truncate">{data.settings.userName}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileDrawerOpen(false);
+                    useUIStore.getState().setForceAuthScreen(true);
+                  }}
+                  className="text-[11px] ax-text-faint hover:text-[var(--ax-text-pure)]"
+                >
+                  Conta
+                </button>
+              </div>
+            )}
             <div className="p-4 border-t ax-hairline flex items-center justify-between">
               <div>
                 <div className="text-[11px] ax-text-muted">Modo foco</div>
@@ -158,7 +186,7 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
 
       {/* Mobile Bottom Nav */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 h-14 border-t ax-hairline flex items-center justify-around px-1 z-20"
+        className="md:hidden fixed bottom-0 left-0 right-0 min-h-14 border-t ax-hairline flex items-center justify-around px-1 z-20 safe-bottom"
         style={{ background: 'var(--ax-header)', backdropFilter: 'blur(15px)' }}
       >
         {(

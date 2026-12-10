@@ -119,39 +119,47 @@ export function StatsPage({ data }: { data: BootstrapResponse }) {
         <div className="lg:col-span-6 space-y-4 min-w-0">
           <h3 className="font-serif-editorial text-[22px] ax-text-heading">Distribuição semanal</h3>
           <div className="divide-y divide-[var(--ax-hairline)] border-t ax-hairline ax-stagger">
-            {stats.distribution.map((d) => {
-              const pct = Math.min(100, Math.round((d.studiedWeekH / Math.max(0.5, d.weeklyGoalH)) * 100));
-              return (
-                <div key={d.subjectId} className="py-3.5 space-y-2">
-                  <div className="flex items-baseline justify-between gap-2 text-sm">
-                    <span className="ax-text-heading truncate">{d.name}</span>
-                    <span className="font-mono-code text-xs ax-text-muted shrink-0">
-                      {d.studiedWeekH}h / {d.weeklyGoalH}h
-                    </span>
+            {stats.distribution.length > 0 ? (
+              stats.distribution.map((d) => {
+                const pct = Math.min(100, Math.round((d.studiedWeekH / Math.max(0.5, d.weeklyGoalH)) * 100));
+                return (
+                  <div key={d.subjectId} className="py-3.5 space-y-2">
+                    <div className="flex items-baseline justify-between gap-2 text-sm">
+                      <span className="ax-text-heading truncate">{d.name}</span>
+                      <span className="font-mono-code text-xs ax-text-muted shrink-0">
+                        {d.studiedWeekH}h / {d.weeklyGoalH}h
+                      </span>
+                    </div>
+                    <div className="w-full h-[2px] rounded-full overflow-hidden" style={{ background: 'var(--ax-hairline-strong)' }}>
+                      <div className="h-full transition-all duration-700" style={{ width: `${pct}%`, background: 'var(--ax-text-heading)' }} />
+                    </div>
                   </div>
-                  <div className="w-full h-[2px] rounded-full overflow-hidden" style={{ background: 'var(--ax-hairline-strong)' }}>
-                    <div className="h-full transition-all duration-700" style={{ width: `${pct}%`, background: 'var(--ax-text-heading)' }} />
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })
+            ) : (
+              <p className="py-6 text-xs ax-text-muted">Adicione matérias para acompanhar a distribuição semanal.</p>
+            )}
           </div>
         </div>
 
         <div className="lg:col-span-6 space-y-4 min-w-0">
           <h3 className="font-serif-editorial text-[22px] ax-text-heading">Sessões recentes</h3>
           <div className="divide-y divide-[var(--ax-hairline)] border-t ax-hairline ax-stagger">
-            {stats.recentSessions.map((ses) => (
-              <div key={ses.id} className="py-3.5 flex items-baseline justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-[13.5px] ax-text-heading truncate">{ses.topicTitle}</div>
-                  <div className="text-xs ax-text-muted mt-0.5 truncate">
-                    {ses.subjectName} · {formatSessionDate(ses.startedAt)}
+            {stats.recentSessions.length > 0 ? (
+              stats.recentSessions.map((ses) => (
+                <div key={ses.id} className="py-3.5 flex items-baseline justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-[13.5px] ax-text-heading truncate">{ses.topicTitle}</div>
+                    <div className="text-xs ax-text-muted mt-0.5 truncate">
+                      {ses.subjectName} · {formatSessionDate(ses.startedAt)}
+                    </div>
                   </div>
+                  <span className="font-mono-code text-xs ax-text-pure shrink-0">{ses.durationMin} min</span>
                 </div>
-                <span className="font-mono-code text-xs ax-text-pure shrink-0">{ses.durationMin} min</span>
-              </div>
-            ))}
+              ))
+            ) : (
+              <p className="py-6 text-xs ax-text-muted">Nenhuma sessão concluída ainda. Inicie o modo foco para registrar seu ritmo.</p>
+            )}
           </div>
         </div>
       </div>
