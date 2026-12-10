@@ -11,7 +11,7 @@ import (
 
 func (s *Server) listDeadlines() ([]model.Deadline, error) {
 	rows, err := s.DB.Query(`
-		SELECT id, subject_id, title, due_label, type, urgent, done, created_at
+		SELECT id, subject_id, title, due_label, type, urgent, done, COALESCE(NULLIF(updated_at, ''), created_at), created_at
 		FROM deadlines
 		ORDER BY done ASC, urgent DESC, created_at DESC
 	`)
@@ -24,7 +24,7 @@ func (s *Server) listDeadlines() ([]model.Deadline, error) {
 	for rows.Next() {
 		var d model.Deadline
 		var urg, dn int
-		if err := rows.Scan(&d.ID, &d.SubjectID, &d.Title, &d.DueLabel, &d.Type, &urg, &dn, &d.CreatedAt); err != nil {
+		if err := rows.Scan(&d.ID, &d.SubjectID, &d.Title, &d.DueLabel, &d.Type, &urg, &dn, &d.UpdatedAt, &d.CreatedAt); err != nil {
 			return nil, err
 		}
 		d.Urgent = urg == 1
@@ -68,15 +68,15 @@ func (s *Server) handleCreateDeadline(w http.ResponseWriter, r *http.Request) {
 	}
 
 	id := "dl-" + uuid.NewString()[:8]
-	now := time.Now().UTC().Format(time.RFC3339)
+	now := time.Now().UTC().Format(time.RFC3339Nano)
 	urg := 0
 	if body.Urgent {
 		urg = 1
 	}
 
 	if _, err := s.DB.Exec(
-		`INSERT INTO deadlines (id, subject_id, title, due_label, type, urgent, done, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
-		id, body.SubjectID, body.Title, body.DueLabel, body.Type, urg, now,
+		`INSERT INTO deadlines (id, subject_id, title, due_label, type, urgent, done, updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+		id, body.SubjectID, body.Title, body.DueLabel, body.Type, urg, now, now,
 	); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -90,6 +90,7 @@ func (s *Server) handleCreateDeadline(w http.ResponseWriter, r *http.Request) {
 		Type:      body.Type,
 		Urgent:    body.Urgent,
 		Done:      false,
+		UpdatedAt: now,
 		CreatedAt: now,
 	})
 }
@@ -106,25 +107,26 @@ func (s *Server) handleUpdateDeadline(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "JSON inválido")
 		return
 	}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
 	if body.Title != nil && strings.TrimSpace(*body.Title) != "" {
-		_, _ = s.DB.Exec(`UPDATE deadlines SET title = ? WHERE id = ?`, strings.TrimSpace(*body.Title), id)
+		_, _ = s.DB.Exec(`UPDATE deadlines SET title = ?, updated_at = ? WHERE id = ?`, strings.TrimSpace(*body.Title), now, id)
 	}
 	if body.DueLabel != nil {
-		_, _ = s.DB.Exec(`UPDATE deadlines SET due_label = ? WHERE id = ?`, *body.DueLabel, id)
+		_, _ = s.DB.Exec(`UPDATE deadlines SET due_label = ?, updated_at = ? WHERE id = ?`, *body.DueLabel, now, id)
 	}
 	if body.Urgent != nil {
 		v := 0
 		if *body.Urgent {
 			v = 1
 		}
-		_, _ = s.DB.Exec(`UPDATE deadlines SET urgent = ? WHERE id = ?`, v, id)
+		_, _ = s.DB.Exec(`UPDATE deadlines SET urgent = ?, updated_at = ? WHERE id = ?`, v, now, id)
 	}
 	if body.Done != nil {
 		v := 0
 		if *body.Done {
 			v = 1
 		}
-		_, _ = s.DB.Exec(`UPDATE deadlines SET done = ? WHERE id = ?`, v, id)
+		_, _ = s.DB.Exec(`UPDATE deadlines SET done = ?, updated_at = ? WHERE id = ?`, v, now, id)
 	}
 
 	list, err := s.listDeadlines()
@@ -147,5 +149,6 @@ func (s *Server) handleDeleteDeadline(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	s.recordTombstone("deadlines", id)
 	w.WriteHeader(http.StatusNoContent)
 }

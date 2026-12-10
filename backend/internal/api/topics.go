@@ -46,7 +46,7 @@ func (s *Server) listTopics(subjectID string) ([]model.Topic, error) {
 		return nil, err
 	}
 
-	resRows, err := s.DB.Query(`SELECT id, topic_id, type, title, url, file_path, meta, size_bytes, created_at FROM resources ORDER BY created_at DESC`)
+	resRows, err := s.DB.Query(`SELECT id, topic_id, type, title, url, file_path, meta, size_bytes, COALESCE(NULLIF(updated_at, ''), created_at), created_at FROM resources ORDER BY created_at DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +54,7 @@ func (s *Server) listTopics(subjectID string) ([]model.Topic, error) {
 
 	for resRows.Next() {
 		var r model.Resource
-		if err := resRows.Scan(&r.ID, &r.TopicID, &r.Type, &r.Title, &r.URL, &r.FilePath, &r.Meta, &r.SizeBytes, &r.CreatedAt); err != nil {
+		if err := resRows.Scan(&r.ID, &r.TopicID, &r.Type, &r.Title, &r.URL, &r.FilePath, &r.Meta, &r.SizeBytes, &r.UpdatedAt, &r.CreatedAt); err != nil {
 			return nil, err
 		}
 		if idx, ok := byID[r.TopicID]; ok {
@@ -103,7 +103,7 @@ func (s *Server) handleCreateTopic(w http.ResponseWriter, r *http.Request) {
 	}
 
 	id := "top-" + uuid.NewString()[:8]
-	now := time.Now().UTC().Format(time.RFC3339)
+	now := time.Now().UTC().Format(time.RFC3339Nano)
 	initialHTML := fmt.Sprintf("<h1>%s</h1><p>Comece suas anotações aqui...</p>", body.Title)
 
 	tqInt := 0
@@ -151,7 +151,7 @@ func (s *Server) handleUpdateTopic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	now := time.Now().UTC().Format(time.RFC3339)
+	now := time.Now().UTC().Format(time.RFC3339Nano)
 
 	if body.Title != nil && strings.TrimSpace(*body.Title) != "" {
 		_, _ = s.DB.Exec(`UPDATE topics SET title = ?, updated_at = ? WHERE id = ?`, strings.TrimSpace(*body.Title), now, id)
@@ -203,5 +203,6 @@ func (s *Server) handleDeleteTopic(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	s.recordTombstone("topics", id)
 	w.WriteHeader(http.StatusNoContent)
 }

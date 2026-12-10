@@ -118,11 +118,41 @@ func migrate(conn *sql.DB) error {
 		started_at TEXT NOT NULL
 	);
 
+	CREATE TABLE IF NOT EXISTS tombstones (
+		entity TEXT NOT NULL,
+		id TEXT NOT NULL,
+		deleted_at TEXT NOT NULL,
+		PRIMARY KEY (entity, id)
+	);
+
 	CREATE INDEX IF NOT EXISTS idx_topics_subject ON topics(subject_id);
 	CREATE INDEX IF NOT EXISTS idx_resources_topic ON resources(topic_id);
 	CREATE INDEX IF NOT EXISTS idx_flashcards_due ON flashcards(next_review_at);
 	CREATE INDEX IF NOT EXISTS idx_sessions_started ON study_sessions(started_at);
 	`
-	_, err := conn.Exec(schema)
-	return err
+	if _, err := conn.Exec(schema); err != nil {
+		return err
+	}
+
+	// Backward-compatible updated_at columns for existing SQLite volumes
+	alters := []string{
+		`ALTER TABLE subjects ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE resources ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE flashcards ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE inbox_items ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE deadlines ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE study_sessions ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`,
+	}
+	for _, stmt := range alters {
+		_, _ = conn.Exec(stmt)
+	}
+	// Backfill empty updated_at with created_at/started_at
+	_, _ = conn.Exec(`UPDATE subjects SET updated_at = created_at WHERE updated_at = ''`)
+	_, _ = conn.Exec(`UPDATE resources SET updated_at = created_at WHERE updated_at = ''`)
+	_, _ = conn.Exec(`UPDATE flashcards SET updated_at = created_at WHERE updated_at = ''`)
+	_, _ = conn.Exec(`UPDATE inbox_items SET updated_at = created_at WHERE updated_at = ''`)
+	_, _ = conn.Exec(`UPDATE deadlines SET updated_at = created_at WHERE updated_at = ''`)
+	_, _ = conn.Exec(`UPDATE study_sessions SET updated_at = started_at WHERE updated_at = ''`)
+
+	return nil
 }

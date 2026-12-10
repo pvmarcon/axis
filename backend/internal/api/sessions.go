@@ -33,11 +33,11 @@ func (s *Server) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	id := "ses-" + uuid.NewString()[:8]
-	now := time.Now().UTC().Format(time.RFC3339)
+	now := time.Now().UTC().Format(time.RFC3339Nano)
 
 	if _, err := s.DB.Exec(
-		`INSERT INTO study_sessions (id, topic_id, subject_id, duration_min, mode, started_at) VALUES (?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?)`,
-		id, body.TopicID, body.SubjectID, body.DurationMin, body.Mode, now,
+		`INSERT INTO study_sessions (id, topic_id, subject_id, duration_min, mode, started_at, updated_at) VALUES (?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?)`,
+		id, body.TopicID, body.SubjectID, body.DurationMin, body.Mode, now, now,
 	); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return

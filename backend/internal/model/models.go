@@ -4,6 +4,7 @@ type Settings struct {
 	UserName     string `json:"userName"`
 	DailyGoalMin int    `json:"dailyGoalMin"`
 	Onboarded    bool   `json:"onboarded"`
+	UpdatedAt    string `json:"updatedAt,omitempty"`
 }
 
 type Subject struct {
@@ -15,6 +16,7 @@ type Subject struct {
 	StudiedWeekH float64  `json:"studiedWeekH"`
 	TopicCount   int      `json:"topicCount"`
 	DoneCount    int      `json:"doneCount"`
+	UpdatedAt    string   `json:"updatedAt"`
 	CreatedAt    string   `json:"createdAt"`
 }
 
@@ -27,6 +29,7 @@ type Resource struct {
 	FilePath  string `json:"filePath,omitempty"`
 	Meta      string `json:"meta"`
 	SizeBytes int64  `json:"sizeBytes"`
+	UpdatedAt string `json:"updatedAt"`
 	CreatedAt string `json:"createdAt"`
 }
 
@@ -57,6 +60,7 @@ type Flashcard struct {
 	Lapses       int     `json:"lapses"`
 	NextReviewAt string  `json:"nextReviewAt"`
 	Due          bool    `json:"due"`
+	UpdatedAt    string  `json:"updatedAt"`
 	CreatedAt    string  `json:"createdAt"`
 }
 
@@ -66,6 +70,7 @@ type InboxItem struct {
 	Title     string `json:"title"`
 	URL       string `json:"url"`
 	Meta      string `json:"meta"`
+	UpdatedAt string `json:"updatedAt"`
 	CreatedAt string `json:"createdAt"`
 }
 
@@ -77,6 +82,7 @@ type Deadline struct {
 	Type      string `json:"type"`
 	Urgent    bool   `json:"urgent"`
 	Done      bool   `json:"done"`
+	UpdatedAt string `json:"updatedAt"`
 	CreatedAt string `json:"createdAt"`
 }
 
@@ -89,6 +95,13 @@ type StudySession struct {
 	DurationMin int    `json:"durationMin"`
 	Mode        string `json:"mode"`
 	StartedAt   string `json:"startedAt"`
+	UpdatedAt   string `json:"updatedAt,omitempty"`
+}
+
+type Tombstone struct {
+	Entity    string `json:"entity"`
+	ID        string `json:"id"`
+	DeletedAt string `json:"deletedAt"`
 }
 
 type ChartPoint struct {
@@ -130,11 +143,25 @@ type StatsResponse struct {
 }
 
 type BootstrapResponse struct {
-	Settings   Settings     `json:"settings"`
-	Subjects   []Subject    `json:"subjects"`
-	Topics     []Topic      `json:"topics"`
-	Flashcards []Flashcard  `json:"flashcards"`
-	Inbox      []InboxItem  `json:"inbox"`
-	Deadlines  []Deadline   `json:"deadlines"`
-	Stats      StatsResponse `json:"stats"`
+	Settings   Settings       `json:"settings"`
+	Subjects   []Subject      `json:"subjects"`
+	Topics     []Topic        `json:"topics"`
+	Flashcards []Flashcard    `json:"flashcards"`
+	Inbox      []InboxItem    `json:"inbox"`
+	Deadlines  []Deadline     `json:"deadlines"`
+	Sessions   []StudySession `json:"sessions"`
+	Tombstones []Tombstone    `json:"tombstones"`
+	Stats      StatsResponse  `json:"stats"`
+	ServerTime string         `json:"serverTime"`
+}
+
+type SyncRequest struct {
+	Settings   *Settings      `json:"settings,omitempty"`
+	Subjects   []Subject      `json:"subjects"`
+	Topics     []Topic        `json:"topics"`
+	Flashcards []Flashcard    `json:"flashcards"`
+	Inbox      []InboxItem    `json:"inbox"`
+	Deadlines  []Deadline     `json:"deadlines"`
+	Sessions   []StudySession `json:"sessions"`
+	Tombstones []Tombstone    `json:"tombstones"`
 }

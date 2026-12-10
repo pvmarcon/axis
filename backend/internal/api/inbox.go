@@ -11,7 +11,7 @@ import (
 )
 
 func (s *Server) listInbox() ([]model.InboxItem, error) {
-	rows, err := s.DB.Query(`SELECT id, type, title, url, meta, created_at FROM inbox_items ORDER BY created_at DESC`)
+	rows, err := s.DB.Query(`SELECT id, type, title, url, meta, COALESCE(NULLIF(updated_at, ''), created_at), created_at FROM inbox_items ORDER BY created_at DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -20,7 +20,7 @@ func (s *Server) listInbox() ([]model.InboxItem, error) {
 	items := []model.InboxItem{}
 	for rows.Next() {
 		var it model.InboxItem
-		if err := rows.Scan(&it.ID, &it.Type, &it.Title, &it.URL, &it.Meta, &it.CreatedAt); err != nil {
+		if err := rows.Scan(&it.ID, &it.Type, &it.Title, &it.URL, &it.Meta, &it.UpdatedAt, &it.CreatedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, it)
@@ -74,11 +74,11 @@ func (s *Server) handleCreateInbox(w http.ResponseWriter, r *http.Request) {
 	}
 
 	id := "in-" + uuid.NewString()[:8]
-	now := time.Now().UTC().Format(time.RFC3339)
+	now := time.Now().UTC().Format(time.RFC3339Nano)
 
 	if _, err := s.DB.Exec(
-		`INSERT INTO inbox_items (id, type, title, url, meta, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		id, body.Type, body.Title, body.URL, meta, now,
+		`INSERT INTO inbox_items (id, type, title, url, meta, updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		id, body.Type, body.Title, body.URL, meta, now, now,
 	); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -90,6 +90,7 @@ func (s *Server) handleCreateInbox(w http.ResponseWriter, r *http.Request) {
 		Title:     body.Title,
 		URL:       body.URL,
 		Meta:      meta,
+		UpdatedAt: now,
 		CreatedAt: now,
 	})
 }
@@ -113,7 +114,7 @@ func (s *Server) handleTriageInbox(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resID := "res-" + uuid.NewString()[:8]
-	now := time.Now().UTC().Format(time.RFC3339)
+	now := time.Now().UTC().Format(time.RFC3339Nano)
 
 	tx, err := s.DB.Begin()
 	if err != nil {
@@ -123,13 +124,17 @@ func (s *Server) handleTriageInbox(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback()
 
 	if _, err := tx.Exec(
-		`INSERT INTO resources (id, topic_id, type, title, url, file_path, meta, size_bytes, created_at) VALUES (?, ?, ?, ?, ?, '', ?, 0, ?)`,
-		resID, body.TopicID, it.Type, it.Title, it.URL, "Movido do Inbox", now,
+		`INSERT INTO resources (id, topic_id, type, title, url, file_path, meta, size_bytes, updated_at, created_at) VALUES (?, ?, ?, ?, ?, '', ?, 0, ?, ?)`,
+		resID, body.TopicID, it.Type, it.Title, it.URL, "Movido do Inbox", now, now,
 	); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	if _, err := tx.Exec(`DELETE FROM inbox_items WHERE id = ?`, id); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if _, err := tx.Exec(`INSERT OR REPLACE INTO tombstones (entity, id, deleted_at) VALUES ('inbox_items', ?, ?)`, id, now); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -147,5 +152,6 @@ func (s *Server) handleDeleteInbox(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	s.recordTombstone("inbox_items", id)
 	w.WriteHeader(http.StatusNoContent)
 }

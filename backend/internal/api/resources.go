@@ -169,6 +169,7 @@ func (s *Server) handleDeleteResource(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	s.recordTombstone("resources", id)
 	w.WriteHeader(http.StatusNoContent)
 }
 

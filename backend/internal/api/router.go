@@ -24,9 +24,10 @@ func NewServer(db *sql.DB, cfg config.Config) *Server {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
-	// Health & Bootstrap
+	// Health, Bootstrap & Bidirectional Sync
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("GET /api/bootstrap", s.handleBootstrap)
+	mux.HandleFunc("POST /api/sync", s.handleSync)
 	mux.HandleFunc("PATCH /api/settings", s.handleUpdateSettings)
 	mux.HandleFunc("POST /api/reset", s.handleResetWorkspace)
 

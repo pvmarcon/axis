@@ -15,7 +15,7 @@ func (s *Server) listSubjects() ([]model.Subject, error) {
 
 	rows, err := s.DB.Query(`
 		SELECT
-			sub.id, sub.name, sub.category, sub.weekly_goal_h, sub.modules_json, sub.created_at,
+			sub.id, sub.name, sub.category, sub.weekly_goal_h, sub.modules_json, COALESCE(NULLIF(sub.updated_at, ''), sub.created_at), sub.created_at,
 			COALESCE((SELECT SUM(duration_min) FROM study_sessions ss WHERE ss.subject_id = sub.id AND ss.started_at >= ?), 0) AS week_mins,
 			(SELECT COUNT(*) FROM topics t WHERE t.subject_id = sub.id) AS topic_count,
 			(SELECT COUNT(*) FROM topics t WHERE t.subject_id = sub.id AND t.status = 'Dominado') AS done_count
@@ -32,7 +32,7 @@ func (s *Server) listSubjects() ([]model.Subject, error) {
 		var sub model.Subject
 		var modulesRaw string
 		var weekMins int
-		if err := rows.Scan(&sub.ID, &sub.Name, &sub.Category, &sub.WeeklyGoalH, &modulesRaw, &sub.CreatedAt, &weekMins, &sub.TopicCount, &sub.DoneCount); err != nil {
+		if err := rows.Scan(&sub.ID, &sub.Name, &sub.Category, &sub.WeeklyGoalH, &modulesRaw, &sub.UpdatedAt, &sub.CreatedAt, &weekMins, &sub.TopicCount, &sub.DoneCount); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(modulesRaw), &sub.Modules)
@@ -56,6 +56,7 @@ func (s *Server) handleListSubjects(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleCreateSubject(w http.ResponseWriter, r *http.Request) {
 	var body struct {
+		ID          string   `json:"id"`
 		Name        string   `json:"name"`
 		Category    string   `json:"category"`
 		WeeklyGoalH float64  `json:"weeklyGoalH"`
@@ -81,12 +82,15 @@ func (s *Server) handleCreateSubject(w http.ResponseWriter, r *http.Request) {
 	}
 
 	modBytes, _ := json.Marshal(body.Modules)
-	id := "sub-" + uuid.NewString()[:8]
-	now := time.Now().UTC().Format(time.RFC3339)
+	id := strings.TrimSpace(body.ID)
+	if id == "" {
+		id = "sub-" + uuid.NewString()[:8]
+	}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
 
 	if _, err := s.DB.Exec(
-		`INSERT INTO subjects (id, name, category, weekly_goal_h, modules_json, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		id, body.Name, body.Category, body.WeeklyGoalH, string(modBytes), now,
+		`INSERT INTO subjects (id, name, category, weekly_goal_h, modules_json, updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		id, body.Name, body.Category, body.WeeklyGoalH, string(modBytes), now, now,
 	); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -98,6 +102,7 @@ func (s *Server) handleCreateSubject(w http.ResponseWriter, r *http.Request) {
 		Category:    body.Category,
 		WeeklyGoalH: body.WeeklyGoalH,
 		Modules:     body.Modules,
+		UpdatedAt:   now,
 		CreatedAt:   now,
 	})
 }
@@ -114,19 +119,20 @@ func (s *Server) handleUpdateSubject(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "JSON inválido")
 		return
 	}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
 
 	if body.Name != nil && strings.TrimSpace(*body.Name) != "" {
-		_, _ = s.DB.Exec(`UPDATE subjects SET name = ? WHERE id = ?`, strings.TrimSpace(*body.Name), id)
+		_, _ = s.DB.Exec(`UPDATE subjects SET name = ?, updated_at = ? WHERE id = ?`, strings.TrimSpace(*body.Name), now, id)
 	}
 	if body.Category != nil {
-		_, _ = s.DB.Exec(`UPDATE subjects SET category = ? WHERE id = ?`, *body.Category, id)
+		_, _ = s.DB.Exec(`UPDATE subjects SET category = ?, updated_at = ? WHERE id = ?`, *body.Category, now, id)
 	}
 	if body.WeeklyGoalH != nil && *body.WeeklyGoalH > 0 {
-		_, _ = s.DB.Exec(`UPDATE subjects SET weekly_goal_h = ? WHERE id = ?`, *body.WeeklyGoalH, id)
+		_, _ = s.DB.Exec(`UPDATE subjects SET weekly_goal_h = ?, updated_at = ? WHERE id = ?`, *body.WeeklyGoalH, now, id)
 	}
 	if body.Modules != nil {
 		b, _ := json.Marshal(*body.Modules)
-		_, _ = s.DB.Exec(`UPDATE subjects SET modules_json = ? WHERE id = ?`, string(b), id)
+		_, _ = s.DB.Exec(`UPDATE subjects SET modules_json = ?, updated_at = ? WHERE id = ?`, string(b), now, id)
 	}
 
 	subjects, err := s.listSubjects()
@@ -149,5 +155,6 @@ func (s *Server) handleDeleteSubject(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	s.recordTombstone("subjects", id)
 	w.WriteHeader(http.StatusNoContent)
 }
