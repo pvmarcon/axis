@@ -22,7 +22,7 @@ WORKDIR /app
 COPY --from=backend-builder /out/axis /app/axis
 COPY --from=frontend-builder /src/frontend/dist /app/web
 
-ENV PORT=8080
+ENV PORT=4729
 ENV DATA_DIR=/data
 ENV STATIC_DIR=/app/web
 ENV USER_NAME=Pedro
@@ -30,6 +30,6 @@ ENV DAILY_GOAL_MIN=120
 ENV SEED_DEMO=true
 
 VOLUME ["/data"]
-EXPOSE 8080
+EXPOSE 4729
 
 CMD ["/app/axis"]

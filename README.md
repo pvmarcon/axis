@@ -14,18 +14,18 @@ Hub pessoal multiplataforma (Web + PWA, pronto para empacotar em Mobile/Desktop)
 docker compose up --build -d
 ```
 
-Acesse em `http://localhost:8080`.
+Acesse em `http://localhost:4729`.
 O banco SQLite (`axis.db`) e os PDFs enviados ficam salvos no volume Docker `axis_data` (`/data`).
 
 ## Desenvolvimento local
 
-Terminal 1 — Backend Go (porta `8080`):
+Terminal 1 — Backend Go (porta `4729`):
 ```bash
 cd backend
 DATA_DIR=./data go run ./cmd/axis
 ```
 
-Terminal 2 — Frontend Vite (porta `5173`, com proxy automático `/api` → `:8080`):
+Terminal 2 — Frontend Vite (porta `5173`, com proxy automático `/api` → `:4729`):
 ```bash
 cd frontend
 npm install
@@ -36,7 +36,7 @@ npm run dev
 
 | Variável | Padrão | Descrição |
 | :--- | :--- | :--- |
-| `PORT` | `8080` | Porta HTTP do servidor Go |
+| `PORT` | `4729` | Porta HTTP do servidor Go |
 | `DATA_DIR` | `./data` (`/data` no Docker) | Diretório persistente do `axis.db` e `uploads/` |
 | `STATIC_DIR` | *(vazio em dev)* | Caminho do `dist/` do frontend servido em produção |
 | `USER_NAME` | `Pedro` | Nome usado nas saudações contextuais |

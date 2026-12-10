@@ -4,9 +4,9 @@ services:
     container_name: axis
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "4729:4729"
     environment:
-      PORT: "8080"
+      PORT: "4729"
       DATA_DIR: "/data"
       STATIC_DIR: "/app/web"
       USER_NAME: "Pedro"

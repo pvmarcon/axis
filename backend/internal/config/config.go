@@ -18,7 +18,7 @@ type Config struct {
 }
 
 func Load() Config {
-	port := getEnv("PORT", "8080")
+	port := getEnv("PORT", "4729")
 	dataDir := getEnv("DATA_DIR", "./data")
 	staticDir := getEnv("STATIC_DIR", "")
 	userName := getEnv("USER_NAME", "Pedro")
