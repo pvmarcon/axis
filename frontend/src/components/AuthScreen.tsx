@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ArrowRight, Server } from 'lucide-react';
+import { ArrowRight, RefreshCw } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, getApiBaseUrl, setApiBaseUrl } from '../lib/api';
+import { api, getApiBaseUrl, setApiBaseUrl, syncWithServer } from '../lib/api';
+import { readLocalDB } from '../lib/offlineStore';
 import { useUIStore } from '../store/useUIStore';
 import { AxisMark } from './Artwork';
 import { WeatherFx } from './WeatherFx';
@@ -21,9 +22,18 @@ export function AuthScreen({ initialName = '', onAuthenticated }: AuthScreenProp
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // Optional Docker server URL config (helpful on Capacitor Android/iOS builds)
-  const [showServerConfig, setShowServerConfig] = useState(false);
-  const [serverUrl, setServerUrl] = useState(getApiBaseUrl());
+  const [showSyncConfig, setShowSyncConfig] = useState(false);
+  const [syncUrl, setSyncUrl] = useState(getApiBaseUrl());
+
+  const finalizeAccess = async (userName: string) => {
+    if (showSyncConfig) {
+      setApiBaseUrl(syncUrl);
+    }
+    await api.updateSettings({ userName, onboarded: true });
+    qc.setQueryData(['bootstrap'], readLocalDB());
+    void syncWithServer();
+    onAuthenticated();
+  };
 
   const handleSimplifiedSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,14 +41,9 @@ export function AuthScreen({ initialName = '', onAuthenticated }: AuthScreenProp
     if (!clean || busy) return;
     setBusy(true);
     try {
-      if (showServerConfig) {
-        setApiBaseUrl(serverUrl);
-      }
-      await api.updateSettings({ userName: clean, onboarded: true });
-      await qc.invalidateQueries({ queryKey: ['bootstrap'] });
-      onAuthenticated();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Não foi possível conectar ao servidor');
+      await finalizeAccess(clean);
+    } catch {
+      showToast('Não foi possível salvar seu perfil neste dispositivo');
       setBusy(false);
     }
   };
@@ -52,21 +57,15 @@ export function AuthScreen({ initialName = '', onAuthenticated }: AuthScreenProp
     const capitalized = derivedName.charAt(0).toUpperCase() + derivedName.slice(1);
     setBusy(true);
     try {
-      if (showServerConfig) {
-        setApiBaseUrl(serverUrl);
-      }
-      await api.updateSettings({ userName: capitalized, onboarded: true });
-      await qc.invalidateQueries({ queryKey: ['bootstrap'] });
-      showToast('Modo local offline ativo — conta sincronizada localmente');
-      onAuthenticated();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Erro ao conectar ao backend');
+      await finalizeAccess(capitalized);
+    } catch {
+      showToast('Não foi possível concluir o acesso');
       setBusy(false);
     }
   };
 
   const handleOAuthClick = (provider: string) => {
-    showToast(`${provider} OAuth será conectado no modo nuvem — use o acesso simplificado por enquanto`);
+    showToast(`Acesso com ${provider} em breve — entre com seu nome por enquanto`);
   };
 
   return (
@@ -83,12 +82,12 @@ export function AuthScreen({ initialName = '', onAuthenticated }: AuthScreenProp
         </div>
         <button
           type="button"
-          onClick={() => setShowServerConfig((v) => !v)}
+          onClick={() => setShowSyncConfig((v) => !v)}
           className="ax-pill-ghost h-8 px-3 text-[11px] ax-text-muted"
           style={{ border: '1px solid var(--ax-hairline)' }}
         >
-          <Server className="w-3 h-3" strokeWidth={1.5} />
-          Servidor
+          <RefreshCw className="w-3 h-3" strokeWidth={1.5} />
+          Sincronizar
         </button>
       </div>
 
@@ -109,9 +108,9 @@ export function AuthScreen({ initialName = '', onAuthenticated }: AuthScreenProp
             {mode === 'signup' && 'Criar sua conta.'}
           </h1>
           <p className="text-[13.5px] leading-relaxed ax-text-muted max-w-xs mx-auto">
-            {mode === 'quick' && 'Modo local sem fricção. Informe apenas seu nome para preparar seu espaço.'}
-            {mode === 'login' && 'Acesse suas matérias, notas e revisões espaçadas.'}
-            {mode === 'signup' && 'Interface visual pronta para sincronização em nuvem futura.'}
+            {mode === 'quick' && 'Informe apenas seu nome para preparar seu espaço de estudos.'}
+            {mode === 'login' && 'Acesse suas matérias, anotações e revisões.'}
+            {mode === 'signup' && 'Crie seu perfil para organizar sua rotina de estudos.'}
           </p>
         </div>
 
@@ -143,19 +142,22 @@ export function AuthScreen({ initialName = '', onAuthenticated }: AuthScreenProp
           </button>
         </div>
 
-        {/* Optional Remote Docker Server URL (for Capacitor Mobile) */}
-        {showServerConfig && (
+        {/* Optional Sync Endpoint (for pairing mobile with desktop) */}
+        {showSyncConfig && (
           <div className="ax-panel-16 p-4 space-y-2 ax-reveal">
             <label className="text-[11px] uppercase tracking-[0.06em] ax-text-muted block">
-              URL do container Docker (opcional no mobile)
+              Endereço de sincronização (opcional)
             </label>
             <input
               type="url"
-              value={serverUrl}
-              onChange={(e) => setServerUrl(e.target.value)}
-              placeholder="Ex.: http://192.168.1.50:4729 (vazio = local)"
+              value={syncUrl}
+              onChange={(e) => setSyncUrl(e.target.value)}
+              placeholder="Ex.: http://192.168.1.50:4729"
               className="ax-input w-full rounded-xl px-3.5 py-2 text-xs font-mono-code"
             />
+            <p className="text-[11px] ax-text-faint leading-relaxed">
+              Deixe vazio para usar offline. Você pode conectar depois para sincronizar celular e computador.
+            </p>
           </div>
         )}
 
@@ -180,7 +182,7 @@ export function AuthScreen({ initialName = '', onAuthenticated }: AuthScreenProp
                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" strokeWidth={1.5} />
               </button>
               <p className="text-[11.5px] ax-text-faint text-center leading-relaxed">
-                Seus estudos ficam salvos localmente no seu container SQLite sem necessidade de senha agora.
+                Funciona offline e sincroniza automaticamente quando conectado.
               </p>
             </form>
           ) : (
@@ -260,7 +262,7 @@ export function AuthScreen({ initialName = '', onAuthenticated }: AuthScreenProp
               </form>
 
               <p className="text-[11px] ax-text-faint text-center">
-                Autenticação remota em desenvolvimento · acesso salvo no container local.
+                Suas alterações ficam salvas neste dispositivo e sincronizam ao conectar.
               </p>
             </div>
           )}
@@ -269,7 +271,7 @@ export function AuthScreen({ initialName = '', onAuthenticated }: AuthScreenProp
 
       {/* Footer note */}
       <div className="relative z-10 text-center text-[11px] ax-text-faint">
-        Axis · Armazenamento local em SQLite
+        Axis · Seu espaço pessoal de estudos
       </div>
     </div>
   );

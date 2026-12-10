@@ -42,9 +42,9 @@ export function TopicWorkspacePage({ data }: { data: BootstrapResponse }) {
       await api.uploadPDF(topic.id, file);
       await qc.invalidateQueries({ queryKey: ['bootstrap'] });
       setSplitView(true);
-      showToast(`Arquivo ${file.name} salvo no volume /data`);
+      showToast(`Arquivo ${file.name} anexado ao tópico`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Erro no upload');
+      showToast(err instanceof Error ? err.message : 'Não foi possível anexar o arquivo');
     } finally {
       setUploading(false);
       e.target.value = '';
@@ -110,7 +110,7 @@ export function TopicWorkspacePage({ data }: { data: BootstrapResponse }) {
               className="hidden md:inline-flex h-8 px-3.5 text-xs ax-pill-ghost"
             >
               <Upload className="w-3.5 h-3.5" strokeWidth={1.5} />
-              {uploading ? 'Enviando...' : 'Upload PDF'}
+              {uploading ? 'Enviando...' : 'Anexar PDF'}
             </button>
           )}
 

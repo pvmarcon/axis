@@ -62,7 +62,7 @@ export function ReviewsPage({ data }: { data: BootstrapResponse }) {
           <p className="text-sm ax-text-body leading-relaxed">
             {isEmpty
               ? 'Crie uma matéria e abra um tópico para adicionar seus primeiros flashcards de revisão espaçada.'
-              : 'Todos os cards pendentes foram reagendados no banco SQLite. Sua retenção permanece estável.'}
+              : 'Todos os cards de hoje foram reagendados. Sua retenção permanece estável.'}
           </p>
         </div>
         <div className="flex flex-wrap justify-center gap-3 pt-2">
@@ -80,7 +80,7 @@ export function ReviewsPage({ data }: { data: BootstrapResponse }) {
     <div className="max-w-2xl mx-auto px-4 sm:px-6 md:px-10 py-10 space-y-8">
       <div className="space-y-3">
         <div className="flex items-center justify-between text-xs ax-text-muted">
-          <span className="uppercase tracking-[0.06em]">Revisão espaçada · SRS</span>
+          <span className="uppercase tracking-[0.06em]">Revisão espaçada</span>
           <span className="font-mono-code">
             {completedInSession} / {total}
           </span>

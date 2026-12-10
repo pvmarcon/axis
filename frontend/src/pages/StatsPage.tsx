@@ -46,17 +46,17 @@ export function StatsPage({ data }: { data: BootstrapResponse }) {
           <div className="text-[11.5px] ax-text-faint mt-2">Recorde de {stats.bestStreakDays} dias</div>
         </div>
         <div className="min-w-0">
-          <div className="text-xs ax-text-muted mb-1">Retenção SRS</div>
+          <div className="text-xs ax-text-muted mb-1">Retenção</div>
           <div className="font-serif-editorial text-[26px] sm:text-[34px] leading-none ax-text-pure">{stats.retentionPct}%</div>
           <div className="text-[11.5px] ax-text-faint mt-2">Histórico de cards</div>
         </div>
         <div className="min-w-0">
-          <div className="text-xs ax-text-muted mb-1">Volume /data</div>
+          <div className="text-xs ax-text-muted mb-1">Arquivos salvos</div>
           <div className="font-serif-editorial text-[26px] sm:text-[34px] leading-none ax-text-pure">
             {formatBytes(stats.storageBytes)}
           </div>
           <div className="text-[11.5px] ax-text-faint mt-2">
-            SQLite e {stats.pdfCount} {stats.pdfCount === 1 ? 'arquivo' : 'arquivos'}
+            {stats.pdfCount} {stats.pdfCount === 1 ? 'anexo' : 'anexos'}
           </div>
         </div>
       </div>
@@ -66,7 +66,7 @@ export function StatsPage({ data }: { data: BootstrapResponse }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-medium ax-text-heading">Tempo líquido estudado</h3>
-            <p className="text-xs ax-text-muted mt-0.5">Sessões persistidas no SQLite via Go</p>
+            <p className="text-xs ax-text-muted mt-0.5">Sessões registradas pelo modo foco</p>
           </div>
           <div className="flex items-center gap-1 p-1 rounded-full" style={{ background: 'var(--ax-ghost)', border: '1px solid var(--ax-hairline)' }}>
             <button

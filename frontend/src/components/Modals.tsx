@@ -216,7 +216,7 @@ export function Modals({ data }: { data: BootstrapResponse }) {
         {modal.type === 'new-resource' && (
           <>
             <h3 className="font-serif-editorial text-[24px] ax-text-pure mb-1">Adicionar link ou vídeo</h3>
-            <p className="text-xs ax-text-muted mb-5">Para PDFs locais, use o botão Upload PDF no painel do tópico.</p>
+            <p className="text-xs ax-text-muted mb-5">Para arquivos PDF, use o botão Anexar PDF no painel do tópico.</p>
             <div className="space-y-3 mb-5">
               <input
                 autoFocus
