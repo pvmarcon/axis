@@ -10,8 +10,38 @@ import type {
   Topic,
 } from './types';
 
+const SERVER_URL_KEY = 'axis_server_url';
+
+export function getApiBaseUrl(): string {
+  try {
+    const saved = localStorage.getItem(SERVER_URL_KEY);
+    if (saved) return saved.replace(/\/+$/, '');
+  } catch {
+    // ignore
+  }
+  const envUrl = import.meta.env.VITE_API_URL as string | undefined;
+  return envUrl ? envUrl.replace(/\/+$/, '') : '';
+}
+
+export function setApiBaseUrl(url: string) {
+  const clean = url.trim().replace(/\/+$/, '');
+  try {
+    if (clean) localStorage.setItem(SERVER_URL_KEY, clean);
+    else localStorage.removeItem(SERVER_URL_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function resolveFileUrl(path: string): string {
+  if (!path) return '';
+  if (path.startsWith('http://') || path.startsWith('https://')) return path;
+  return `${getApiBaseUrl()}${path}`;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
+  const fullUrl = `${getApiBaseUrl()}${path}`;
+  const res = await fetch(fullUrl, {
     ...init,
     headers: {
       ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),

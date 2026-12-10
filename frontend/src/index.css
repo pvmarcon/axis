@@ -590,3 +590,28 @@ body {
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--ax-hairline-strong); border-radius: 999px; }
+
+/* Splash Screen Logo Melt Transition */
+@keyframes splashLogoMelt {
+  0%   { opacity: 0; transform: scale(0.84); filter: blur(10px); }
+  28%  { opacity: 1; transform: scale(1); filter: blur(0px); }
+  68%  { opacity: 1; transform: scale(1.03); filter: blur(0px); }
+  100% { opacity: 0; transform: scale(2.15); filter: blur(24px); }
+}
+@keyframes splashGlowMelt {
+  0%   { opacity: 0; transform: scale(0.6); }
+  45%  { opacity: 0.9; transform: scale(1.1); }
+  100% { opacity: 0; transform: scale(1.85); }
+}
+@keyframes authReveal {
+  0%   { opacity: 0; transform: translateY(8px); filter: blur(8px); }
+  100% { opacity: 1; transform: translateY(0); filter: blur(0px); }
+}
+.ax-splash-mark { animation: splashLogoMelt 2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.ax-splash-glow { animation: splashGlowMelt 2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.ax-auth-enter  { animation: authReveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Mobile Safe Area Support (iOS notch / Android gesture bar) */
+.safe-top { padding-top: env(safe-area-inset-top, 0px); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+

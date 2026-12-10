@@ -1,6 +1,7 @@
 export interface Settings {
   userName: string;
   dailyGoalMin: number;
+  onboarded: boolean;
 }
 
 export interface Subject {
