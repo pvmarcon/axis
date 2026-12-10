@@ -1,0 +1,22 @@
+# Data & local uploads
+backend/data/
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.log
+
+# Go binaries
+backend/axis
+axis-server
+/tmp/
+
+# OS & Editors
+.DS_Store
+.vscode/
+.idea/
