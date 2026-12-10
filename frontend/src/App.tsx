@@ -136,12 +136,50 @@ export default function App() {
     }
   }, [data, setActiveSubjectId, setActiveTopicId]);
 
-  // Persistent Focus Timer interval — saves completed sessions locally and syncs automatically
+  // Persistent Wall-Clock Focus Timer — accurate even when backgrounded, logs completed sessions & chimes gently
   useEffect(() => {
-    if (!timerRunning) return;
-    const id = setInterval(async () => {
+    if (!timerRunning) {
+      document.title = 'Axis';
+      return;
+    }
+
+    const playChime = () => {
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99];
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.14);
+          gain.gain.setValueAtTime(0.001, now + i * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.08, now + i * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.14 + 0.65);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.14);
+          osc.stop(now + i * 0.14 + 0.7);
+        });
+      } catch {
+        // ignore audio restriction
+      }
+    };
+
+    const runTick = async () => {
       const result = tickTimer();
+      const rem = useUIStore.getState().timerRemainingSec;
+      if (useUIStore.getState().timerRunning) {
+        const mm = String(Math.floor(rem / 60)).padStart(2, '0');
+        const ss = String(rem % 60).padStart(2, '0');
+        document.title = `${mm}:${ss} · Axis`;
+      } else {
+        document.title = 'Axis';
+      }
       if (result.completed) {
+        playChime();
         try {
           await api.logSession({
             topicId: result.topicId || undefined,
@@ -154,8 +192,20 @@ export default function App() {
           showToast('Sessão concluída');
         }
       }
-    }, 1000);
-    return () => clearInterval(id);
+    };
+
+    void runTick();
+    const id = setInterval(() => void runTick(), 500);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void runTick();
+    };
+    document.addEventListener('visibilitychange', onVis);
+
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+      document.title = 'Axis';
+    };
   }, [timerRunning, tickTimer, qc, showToast]);
 
   const handleSplashComplete = useCallback(() => {

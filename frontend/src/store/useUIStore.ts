@@ -18,7 +18,74 @@ export const TIMER_MODES = [
   { label: '5m', name: 'Pausa', seconds: 5 * 60 },
 ] as const;
 
+const TIMER_STORAGE_KEY = 'axis_timer_v1';
+
+interface PersistedTimer {
+  timerRunning: boolean;
+  timerModeIndex: number;
+  timerRemainingSec: number;
+  timerElapsedSec: number;
+  timerTopicId: string;
+  timerEndsAt: number | null;
+}
+
+function loadPersistedTimer(): PersistedTimer {
+  const fallback: PersistedTimer = {
+    timerRunning: false,
+    timerModeIndex: 0,
+    timerRemainingSec: TIMER_MODES[0].seconds,
+    timerElapsedSec: 0,
+    timerTopicId: '',
+    timerEndsAt: null,
+  };
+  try {
+    const raw = localStorage.getItem(TIMER_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<PersistedTimer>;
+    const modeIdx =
+      typeof parsed.timerModeIndex === 'number' && parsed.timerModeIndex >= 0 && parsed.timerModeIndex < TIMER_MODES.length
+        ? parsed.timerModeIndex
+        : 0;
+    const totalSec = TIMER_MODES[modeIdx].seconds;
+
+    if (parsed.timerRunning && typeof parsed.timerEndsAt === 'number') {
+      const remaining = Math.max(0, Math.ceil((parsed.timerEndsAt - Date.now()) / 1000));
+      return {
+        timerRunning: true,
+        timerModeIndex: modeIdx,
+        timerRemainingSec: remaining,
+        timerElapsedSec: Math.min(totalSec, Math.max(0, totalSec - remaining)),
+        timerTopicId: typeof parsed.timerTopicId === 'string' ? parsed.timerTopicId : '',
+        timerEndsAt: parsed.timerEndsAt,
+      };
+    }
+
+    return {
+      timerRunning: false,
+      timerModeIndex: modeIdx,
+      timerRemainingSec:
+        typeof parsed.timerRemainingSec === 'number' && parsed.timerRemainingSec > 0
+          ? Math.min(totalSec, parsed.timerRemainingSec)
+          : totalSec,
+      timerElapsedSec: typeof parsed.timerElapsedSec === 'number' ? Math.max(0, parsed.timerElapsedSec) : 0,
+      timerTopicId: typeof parsed.timerTopicId === 'string' ? parsed.timerTopicId : '',
+      timerEndsAt: null,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function persistTimer(state: PersistedTimer) {
+  try {
+    localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // ignore
+  }
+}
+
 const initialAtmo = detectDefaultAtmosphere();
+const initialTimer = loadPersistedTimer();
 
 interface UIState {
   theme: 'dark' | 'light';
@@ -37,12 +104,13 @@ interface UIState {
   modal: ModalKind;
   toast: string | null;
 
-  // Persistent Focus Timer
+  // Persistent Wall-Clock Focus / Pomodoro Timer
   timerRunning: boolean;
   timerModeIndex: number;
   timerRemainingSec: number;
   timerElapsedSec: number;
   timerTopicId: string;
+  timerEndsAt: number | null;
   focusBarCollapsed: boolean;
 
   toggleTheme: () => void;
@@ -87,12 +155,13 @@ export const useUIStore = create<UIState>((set, get) => ({
   modal: null,
   toast: null,
 
-  timerRunning: false,
-  timerModeIndex: 0,
-  timerRemainingSec: TIMER_MODES[0].seconds,
-  timerElapsedSec: 0,
-  timerTopicId: '',
-  focusBarCollapsed: false,
+  timerRunning: initialTimer.timerRunning,
+  timerModeIndex: initialTimer.timerModeIndex,
+  timerRemainingSec: initialTimer.timerRemainingSec,
+  timerElapsedSec: initialTimer.timerElapsedSec,
+  timerTopicId: initialTimer.timerTopicId,
+  timerEndsAt: initialTimer.timerEndsAt,
+  focusBarCollapsed: true,
 
   toggleTheme: () => set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' })),
   setWeatherContext: (atmosphere, weatherLabel) => set({ atmosphere, weatherLabel }),
@@ -131,62 +200,150 @@ export const useUIStore = create<UIState>((set, get) => ({
   },
 
   startTimer: (topicId) =>
-    set((s) => ({
-      timerRunning: true,
-      focusBarCollapsed: false,
-      timerTopicId: topicId ?? s.timerTopicId,
-    })),
+    set((s) => {
+      const remaining = s.timerRemainingSec > 0 ? s.timerRemainingSec : TIMER_MODES[s.timerModeIndex].seconds;
+      const endsAt = Date.now() + remaining * 1000;
+      const nextTopic = topicId ?? s.timerTopicId;
+      persistTimer({
+        timerRunning: true,
+        timerModeIndex: s.timerModeIndex,
+        timerRemainingSec: remaining,
+        timerElapsedSec: s.timerElapsedSec,
+        timerTopicId: nextTopic,
+        timerEndsAt: endsAt,
+      });
+      return {
+        timerRunning: true,
+        focusBarCollapsed: true,
+        timerRemainingSec: remaining,
+        timerTopicId: nextTopic,
+        timerEndsAt: endsAt,
+      };
+    }),
 
-  pauseTimer: () => set({ timerRunning: false, immersive: false }),
+  pauseTimer: () =>
+    set((s) => {
+      const totalSec = TIMER_MODES[s.timerModeIndex].seconds;
+      const remaining =
+        s.timerEndsAt !== null ? Math.max(0, Math.ceil((s.timerEndsAt - Date.now()) / 1000)) : s.timerRemainingSec;
+      const elapsed = Math.min(totalSec, Math.max(0, totalSec - remaining));
+      persistTimer({
+        timerRunning: false,
+        timerModeIndex: s.timerModeIndex,
+        timerRemainingSec: remaining,
+        timerElapsedSec: elapsed,
+        timerTopicId: s.timerTopicId,
+        timerEndsAt: null,
+      });
+      return {
+        timerRunning: false,
+        immersive: false,
+        timerRemainingSec: remaining,
+        timerElapsedSec: elapsed,
+        timerEndsAt: null,
+      };
+    }),
 
   resetTimer: () =>
-    set((s) => ({
-      timerRunning: false,
-      immersive: false,
-      timerElapsedSec: 0,
-      timerRemainingSec: TIMER_MODES[s.timerModeIndex].seconds,
-    })),
+    set((s) => {
+      const fullSec = TIMER_MODES[s.timerModeIndex].seconds;
+      persistTimer({
+        timerRunning: false,
+        timerModeIndex: s.timerModeIndex,
+        timerRemainingSec: fullSec,
+        timerElapsedSec: 0,
+        timerTopicId: s.timerTopicId,
+        timerEndsAt: null,
+      });
+      return {
+        timerRunning: false,
+        immersive: false,
+        timerElapsedSec: 0,
+        timerRemainingSec: fullSec,
+        timerEndsAt: null,
+      };
+    }),
 
   cycleTimerMode: () =>
     set((s) => {
       const nextIdx = (s.timerModeIndex + 1) % TIMER_MODES.length;
+      const fullSec = TIMER_MODES[nextIdx].seconds;
+      persistTimer({
+        timerRunning: false,
+        timerModeIndex: nextIdx,
+        timerRemainingSec: fullSec,
+        timerElapsedSec: 0,
+        timerTopicId: s.timerTopicId,
+        timerEndsAt: null,
+      });
       return {
         timerRunning: false,
         immersive: false,
         timerModeIndex: nextIdx,
         timerElapsedSec: 0,
-        timerRemainingSec: TIMER_MODES[nextIdx].seconds,
+        timerRemainingSec: fullSec,
+        timerEndsAt: null,
       };
     }),
 
   selectTimerMode: (idx, keepRunning = true) =>
     set((s) => {
       const safeIdx = Math.max(0, Math.min(TIMER_MODES.length - 1, idx));
+      const fullSec = TIMER_MODES[safeIdx].seconds;
+      const running = keepRunning ? s.timerRunning : false;
+      const endsAt = running ? Date.now() + fullSec * 1000 : null;
+      persistTimer({
+        timerRunning: running,
+        timerModeIndex: safeIdx,
+        timerRemainingSec: fullSec,
+        timerElapsedSec: 0,
+        timerTopicId: s.timerTopicId,
+        timerEndsAt: endsAt,
+      });
       return {
-        timerRunning: keepRunning ? s.timerRunning : false,
+        timerRunning: running,
         timerModeIndex: safeIdx,
         timerElapsedSec: 0,
-        timerRemainingSec: TIMER_MODES[safeIdx].seconds,
+        timerRemainingSec: fullSec,
+        timerEndsAt: endsAt,
       };
     }),
 
   tickTimer: () => {
     const s = get();
     if (!s.timerRunning) return { completed: false, loggedMin: 0, modeName: '', topicId: s.timerTopicId };
-    if (s.timerRemainingSec > 1) {
-      set({
-        timerRemainingSec: s.timerRemainingSec - 1,
-        timerElapsedSec: s.timerElapsedSec + 1,
-      });
-      return { completed: false, loggedMin: 0, modeName: TIMER_MODES[s.timerModeIndex].name, topicId: s.timerTopicId };
-    }
+
     const mode = TIMER_MODES[s.timerModeIndex];
-    const loggedMin = Math.max(1, Math.round((s.timerElapsedSec + 1) / 60));
+    const endsAt = s.timerEndsAt ?? Date.now() + s.timerRemainingSec * 1000;
+    const remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+    const elapsed = Math.min(mode.seconds, Math.max(0, mode.seconds - remaining));
+
+    if (remaining > 0) {
+      if (remaining !== s.timerRemainingSec || elapsed !== s.timerElapsedSec) {
+        set({
+          timerRemainingSec: remaining,
+          timerElapsedSec: elapsed,
+          timerEndsAt: endsAt,
+        });
+      }
+      return { completed: false, loggedMin: 0, modeName: mode.name, topicId: s.timerTopicId };
+    }
+
+    const loggedMin = Math.max(1, Math.round(mode.seconds / 60));
+    persistTimer({
+      timerRunning: false,
+      timerModeIndex: s.timerModeIndex,
+      timerRemainingSec: mode.seconds,
+      timerElapsedSec: 0,
+      timerTopicId: s.timerTopicId,
+      timerEndsAt: null,
+    });
     set({
       timerRunning: false,
       immersive: false,
       timerElapsedSec: 0,
       timerRemainingSec: mode.seconds,
+      timerEndsAt: null,
     });
     return { completed: true, loggedMin, modeName: mode.name, topicId: s.timerTopicId };
   },
