@@ -33,6 +33,7 @@ export function Sidebar({ data }: { data: BootstrapResponse }) {
     timerModeIndex,
     timerRemainingSec,
     timerTopicId,
+    pomodoroCycle,
     startTimer,
     pauseTimer,
     resetTimer,
@@ -195,20 +196,24 @@ export function Sidebar({ data }: { data: BootstrapResponse }) {
 
       {/* Focus Timer Dock */}
       <div id="timer-dock" className="p-4 border-t ax-hairline">
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center justify-between mb-2 gap-2">
           <span className="flex items-center gap-2 min-w-0 text-[12px] ax-text-muted">
             <span
               className={`w-1.5 h-1.5 rounded-full shrink-0 transition-all ${timerRunning ? 'animate-pulse' : ''}`}
               style={{ background: timerRunning ? 'var(--atmo-accent-light)' : 'var(--ax-text-faint)' }}
             />
-            <span className="truncate">{activeTimerTopic?.title ?? 'Foco livre'}</span>
+            <span className="truncate">
+              {TIMER_MODES[timerModeIndex].isBreak ? TIMER_MODES[timerModeIndex].name : activeTimerTopic?.title ?? 'Foco livre'}
+            </span>
           </span>
           <button
             type="button"
             onClick={cycleTimerMode}
-            className="font-mono-code text-[11px] ax-text-faint hover:text-[var(--ax-text-heading)] transition-colors cursor-pointer"
+            title="Trocar ciclo (25m / 50m / 5m / 15m)"
+            className="font-mono-code text-[11px] ax-text-faint hover:text-[var(--ax-text-heading)] transition-colors cursor-pointer shrink-0"
           >
             {TIMER_MODES[timerModeIndex].label}
+            {!TIMER_MODES[timerModeIndex].isBreak ? ` · ${pomodoroCycle}/4` : ''}
           </button>
         </div>
         <div className="flex items-center justify-between">

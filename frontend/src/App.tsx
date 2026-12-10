@@ -188,16 +188,22 @@ export default function App() {
       }
       if (result.completed) {
         playChime();
-        try {
-          await api.logSession({
-            topicId: result.topicId || undefined,
-            durationMin: result.loggedMin,
-            mode: result.modeName,
-          });
-          await qc.invalidateQueries({ queryKey: ['bootstrap'] });
-          showToast(`Sessão de ${result.loggedMin} min salva no histórico`);
-        } catch {
-          showToast('Sessão concluída');
+        if (result.shouldLog) {
+          try {
+            await api.logSession({
+              topicId: result.topicId || undefined,
+              durationMin: result.loggedMin,
+              mode: result.modeName,
+            });
+            await qc.invalidateQueries({ queryKey: ['bootstrap'] });
+            showToast(
+              `Ciclo ${result.completedCycle}/4 salvo (${result.loggedMin} min) · Próximo: ${result.nextModeLabel}`
+            );
+          } catch {
+            showToast(`Sessão concluída · Próximo: ${result.nextModeLabel}`);
+          }
+        } else {
+          showToast(`Pausa concluída · Pronto para ${result.nextModeLabel}`);
         }
       }
     };

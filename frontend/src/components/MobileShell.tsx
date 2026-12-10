@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { AxisMark } from './Artwork';
 import { SyncIndicator } from './SyncIndicator';
-import { useUIStore, type ViewName } from '../store/useUIStore';
+import { TIMER_MODES, useUIStore, type ViewName } from '../store/useUIStore';
 import type { BootstrapResponse } from '../lib/types';
 
 function formatClock(sec: number) {
@@ -32,7 +32,9 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
     mobileDrawerOpen,
     setMobileDrawerOpen,
     timerRunning,
+    timerModeIndex,
     timerRemainingSec,
+    pomodoroCycle,
     startTimer,
     pauseTimer,
   } = useUIStore();
@@ -178,11 +180,18 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
                 Ajustes
               </button>
             </div>
-            <div className="p-5 border-t ax-hairline flex items-center justify-between">
-              <div>
-                <div className="text-xs ax-text-muted">Modo foco</div>
+            <div className="p-5 border-t ax-hairline flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => useUIStore.getState().cycleTimerMode()}
+                className="text-left cursor-pointer"
+              >
+                <div className="text-xs ax-text-muted">
+                  {TIMER_MODES[timerModeIndex].name}
+                  {!TIMER_MODES[timerModeIndex].isBreak ? ` · Ciclo ${pomodoroCycle}/4` : ' · Descanso'}
+                </div>
                 <div className="font-mono-code text-lg ax-text-pure">{formatClock(timerRemainingSec)}</div>
-              </div>
+              </button>
               <button
                 type="button"
                 onClick={() => (timerRunning ? pauseTimer() : startTimer())}

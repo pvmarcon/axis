@@ -32,6 +32,7 @@ export function FocusHeader({ data }: { data: BootstrapResponse }) {
     timerModeIndex,
     timerRemainingSec,
     timerTopicId,
+    pomodoroCycle,
     focusBarCollapsed,
     toggleFocusBarCollapsed,
     immersive,
@@ -42,12 +43,13 @@ export function FocusHeader({ data }: { data: BootstrapResponse }) {
     showToast,
   } = useUIStore();
 
-  const totalSec = TIMER_MODES[timerModeIndex].seconds;
+  const activeMode = TIMER_MODES[timerModeIndex];
+  const totalSec = activeMode.seconds;
   const elapsedPct = Math.min(100, Math.max(1.5, ((totalSec - timerRemainingSec) / totalSec) * 100));
 
   const activeTopic = data.topics.find((t) => t.id === timerTopicId);
   const activeSubject = activeTopic ? data.subjects.find((s) => s.id === activeTopic.subjectId) : undefined;
-  const labelTitle = activeTopic?.title ?? 'Foco livre';
+  const labelTitle = activeMode.isBreak ? activeMode.name : activeTopic?.title ?? 'Foco livre';
 
   return (
     <div
@@ -86,6 +88,11 @@ export function FocusHeader({ data }: { data: BootstrapResponse }) {
                 {formatClock(timerRemainingSec)}
               </span>
               <span className="text-[11.5px] ax-text-muted truncate">{labelTitle}</span>
+              {!activeMode.isBreak && (
+                <span className="hidden sm:inline font-mono-code text-[10.5px] ax-text-faint shrink-0">
+                  · {pomodoroCycle}/4
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
@@ -132,14 +139,16 @@ export function FocusHeader({ data }: { data: BootstrapResponse }) {
                   <span className="text-[13px] sm:text-[13.5px] font-medium ax-text-pure truncate">
                     {labelTitle}
                   </span>
-                  {activeSubject && (
+                  {!activeMode.isBreak && activeSubject && (
                     <span className="hidden lg:inline text-[11.5px] ax-text-faint truncate">
                       · {activeSubject.name}
                     </span>
                   )}
                 </div>
                 <div className="text-[11px] ax-text-muted leading-none mt-0.5 hidden sm:block">
-                  Modo foco · {TIMER_MODES[timerModeIndex].name}
+                  {activeMode.isBreak
+                    ? 'Descanso · não soma na meta diária'
+                    : `${activeMode.name} · Ciclo ${pomodoroCycle}/4`}
                 </div>
               </div>
             </div>

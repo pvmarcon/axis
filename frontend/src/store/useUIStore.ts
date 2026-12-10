@@ -13,9 +13,10 @@ export type ModalKind =
   | { type: 'new-resource'; topicId: string };
 
 export const TIMER_MODES = [
-  { label: '25m', name: 'Pomodoro', seconds: 25 * 60 },
-  { label: '50m', name: 'Deep Focus', seconds: 50 * 60 },
-  { label: '5m', name: 'Pausa', seconds: 5 * 60 },
+  { label: '25m', name: 'Pomodoro', seconds: 25 * 60, isBreak: false },
+  { label: '50m', name: 'Deep Focus', seconds: 50 * 60, isBreak: false },
+  { label: '5m', name: 'Pausa', seconds: 5 * 60, isBreak: true },
+  { label: '15m', name: 'Pausa longa', seconds: 15 * 60, isBreak: true },
 ] as const;
 
 const TIMER_STORAGE_KEY = 'axis_timer_v1';
@@ -27,6 +28,18 @@ interface PersistedTimer {
   timerElapsedSec: number;
   timerTopicId: string;
   timerEndsAt: number | null;
+  pomodoroCycle: number;
+  lastFocusModeIndex: number;
+}
+
+export interface TickResult {
+  completed: boolean;
+  shouldLog: boolean;
+  loggedMin: number;
+  modeName: string;
+  topicId: string;
+  nextModeLabel: string;
+  completedCycle: number;
 }
 
 function loadPersistedTimer(): PersistedTimer {
@@ -37,6 +50,8 @@ function loadPersistedTimer(): PersistedTimer {
     timerElapsedSec: 0,
     timerTopicId: '',
     timerEndsAt: null,
+    pomodoroCycle: 1,
+    lastFocusModeIndex: 0,
   };
   try {
     const raw = localStorage.getItem(TIMER_STORAGE_KEY);
@@ -47,6 +62,11 @@ function loadPersistedTimer(): PersistedTimer {
         ? parsed.timerModeIndex
         : 0;
     const totalSec = TIMER_MODES[modeIdx].seconds;
+    const pomodoroCycle =
+      typeof parsed.pomodoroCycle === 'number' && parsed.pomodoroCycle >= 1 && parsed.pomodoroCycle <= 4
+        ? parsed.pomodoroCycle
+        : 1;
+    const lastFocusModeIndex = parsed.lastFocusModeIndex === 1 ? 1 : 0;
 
     if (parsed.timerRunning && typeof parsed.timerEndsAt === 'number') {
       const remaining = Math.max(0, Math.ceil((parsed.timerEndsAt - Date.now()) / 1000));
@@ -57,6 +77,8 @@ function loadPersistedTimer(): PersistedTimer {
         timerElapsedSec: Math.min(totalSec, Math.max(0, totalSec - remaining)),
         timerTopicId: typeof parsed.timerTopicId === 'string' ? parsed.timerTopicId : '',
         timerEndsAt: parsed.timerEndsAt,
+        pomodoroCycle,
+        lastFocusModeIndex,
       };
     }
 
@@ -70,6 +92,8 @@ function loadPersistedTimer(): PersistedTimer {
       timerElapsedSec: typeof parsed.timerElapsedSec === 'number' ? Math.max(0, parsed.timerElapsedSec) : 0,
       timerTopicId: typeof parsed.timerTopicId === 'string' ? parsed.timerTopicId : '',
       timerEndsAt: null,
+      pomodoroCycle,
+      lastFocusModeIndex,
     };
   } catch {
     return fallback;
@@ -111,6 +135,8 @@ interface UIState {
   timerElapsedSec: number;
   timerTopicId: string;
   timerEndsAt: number | null;
+  pomodoroCycle: number;
+  lastFocusModeIndex: number;
   focusBarCollapsed: boolean;
 
   toggleTheme: () => void;
@@ -132,7 +158,7 @@ interface UIState {
   resetTimer: () => void;
   cycleTimerMode: () => void;
   selectTimerMode: (idx: number, keepRunning?: boolean) => void;
-  tickTimer: () => { completed: boolean; loggedMin: number; modeName: string; topicId: string };
+  tickTimer: () => TickResult;
 }
 
 let navSeq = 0;
@@ -161,6 +187,8 @@ export const useUIStore = create<UIState>((set, get) => ({
   timerElapsedSec: initialTimer.timerElapsedSec,
   timerTopicId: initialTimer.timerTopicId,
   timerEndsAt: initialTimer.timerEndsAt,
+  pomodoroCycle: initialTimer.pomodoroCycle,
+  lastFocusModeIndex: initialTimer.lastFocusModeIndex,
   focusBarCollapsed: true,
 
   toggleTheme: () => set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' })),
@@ -196,7 +224,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   showToast: (msg) => {
     if (toastTimeout) clearTimeout(toastTimeout);
     set({ toast: msg });
-    toastTimeout = setTimeout(() => set({ toast: null }), 2500);
+    toastTimeout = setTimeout(() => set({ toast: null }), 3000);
   },
 
   startTimer: (topicId) =>
@@ -204,6 +232,7 @@ export const useUIStore = create<UIState>((set, get) => ({
       const remaining = s.timerRemainingSec > 0 ? s.timerRemainingSec : TIMER_MODES[s.timerModeIndex].seconds;
       const endsAt = Date.now() + remaining * 1000;
       const nextTopic = topicId ?? s.timerTopicId;
+      const lastFocus = !TIMER_MODES[s.timerModeIndex].isBreak ? s.timerModeIndex : s.lastFocusModeIndex;
       persistTimer({
         timerRunning: true,
         timerModeIndex: s.timerModeIndex,
@@ -211,6 +240,8 @@ export const useUIStore = create<UIState>((set, get) => ({
         timerElapsedSec: s.timerElapsedSec,
         timerTopicId: nextTopic,
         timerEndsAt: endsAt,
+        pomodoroCycle: s.pomodoroCycle,
+        lastFocusModeIndex: lastFocus,
       });
       return {
         timerRunning: true,
@@ -218,6 +249,7 @@ export const useUIStore = create<UIState>((set, get) => ({
         timerRemainingSec: remaining,
         timerTopicId: nextTopic,
         timerEndsAt: endsAt,
+        lastFocusModeIndex: lastFocus,
       };
     }),
 
@@ -234,6 +266,8 @@ export const useUIStore = create<UIState>((set, get) => ({
         timerElapsedSec: elapsed,
         timerTopicId: s.timerTopicId,
         timerEndsAt: null,
+        pomodoroCycle: s.pomodoroCycle,
+        lastFocusModeIndex: s.lastFocusModeIndex,
       });
       return {
         timerRunning: false,
@@ -254,6 +288,8 @@ export const useUIStore = create<UIState>((set, get) => ({
         timerElapsedSec: 0,
         timerTopicId: s.timerTopicId,
         timerEndsAt: null,
+        pomodoroCycle: s.pomodoroCycle,
+        lastFocusModeIndex: s.lastFocusModeIndex,
       });
       return {
         timerRunning: false,
@@ -268,6 +304,7 @@ export const useUIStore = create<UIState>((set, get) => ({
     set((s) => {
       const nextIdx = (s.timerModeIndex + 1) % TIMER_MODES.length;
       const fullSec = TIMER_MODES[nextIdx].seconds;
+      const lastFocus = !TIMER_MODES[nextIdx].isBreak ? nextIdx : s.lastFocusModeIndex;
       persistTimer({
         timerRunning: false,
         timerModeIndex: nextIdx,
@@ -275,6 +312,8 @@ export const useUIStore = create<UIState>((set, get) => ({
         timerElapsedSec: 0,
         timerTopicId: s.timerTopicId,
         timerEndsAt: null,
+        pomodoroCycle: s.pomodoroCycle,
+        lastFocusModeIndex: lastFocus,
       });
       return {
         timerRunning: false,
@@ -283,6 +322,7 @@ export const useUIStore = create<UIState>((set, get) => ({
         timerElapsedSec: 0,
         timerRemainingSec: fullSec,
         timerEndsAt: null,
+        lastFocusModeIndex: lastFocus,
       };
     }),
 
@@ -292,6 +332,7 @@ export const useUIStore = create<UIState>((set, get) => ({
       const fullSec = TIMER_MODES[safeIdx].seconds;
       const running = keepRunning ? s.timerRunning : false;
       const endsAt = running ? Date.now() + fullSec * 1000 : null;
+      const lastFocus = !TIMER_MODES[safeIdx].isBreak ? safeIdx : s.lastFocusModeIndex;
       persistTimer({
         timerRunning: running,
         timerModeIndex: safeIdx,
@@ -299,6 +340,8 @@ export const useUIStore = create<UIState>((set, get) => ({
         timerElapsedSec: 0,
         timerTopicId: s.timerTopicId,
         timerEndsAt: endsAt,
+        pomodoroCycle: s.pomodoroCycle,
+        lastFocusModeIndex: lastFocus,
       });
       return {
         timerRunning: running,
@@ -306,14 +349,25 @@ export const useUIStore = create<UIState>((set, get) => ({
         timerElapsedSec: 0,
         timerRemainingSec: fullSec,
         timerEndsAt: endsAt,
+        lastFocusModeIndex: lastFocus,
       };
     }),
 
   tickTimer: () => {
     const s = get();
-    if (!s.timerRunning) return { completed: false, loggedMin: 0, modeName: '', topicId: s.timerTopicId };
-
     const mode = TIMER_MODES[s.timerModeIndex];
+    if (!s.timerRunning) {
+      return {
+        completed: false,
+        shouldLog: false,
+        loggedMin: 0,
+        modeName: mode.name,
+        topicId: s.timerTopicId,
+        nextModeLabel: mode.name,
+        completedCycle: s.pomodoroCycle,
+      };
+    }
+
     const endsAt = s.timerEndsAt ?? Date.now() + s.timerRemainingSec * 1000;
     const remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
     const elapsed = Math.min(mode.seconds, Math.max(0, mode.seconds - remaining));
@@ -326,25 +380,63 @@ export const useUIStore = create<UIState>((set, get) => ({
           timerEndsAt: endsAt,
         });
       }
-      return { completed: false, loggedMin: 0, modeName: mode.name, topicId: s.timerTopicId };
+      return {
+        completed: false,
+        shouldLog: false,
+        loggedMin: 0,
+        modeName: mode.name,
+        topicId: s.timerTopicId,
+        nextModeLabel: mode.name,
+        completedCycle: s.pomodoroCycle,
+      };
     }
 
-    const loggedMin = Math.max(1, Math.round(mode.seconds / 60));
+    // Completed! Auto-stage next phase (Study -> Break, Break -> Study)
+    const isBreak = mode.isBreak;
+    const completedCycle = s.pomodoroCycle;
+    let nextModeIdx: number;
+    let nextCycle = s.pomodoroCycle;
+
+    if (!isBreak) {
+      // Finished a focus session -> stage short break (5m) or long break (15m after cycle 4/4)
+      nextModeIdx = completedCycle >= 4 ? 3 : 2;
+    } else {
+      // Finished a break -> return to last focus mode & advance cycle (wrapping 4 -> 1)
+      nextModeIdx = s.lastFocusModeIndex === 1 ? 1 : 0;
+      nextCycle = completedCycle >= 4 ? 1 : completedCycle + 1;
+    }
+
+    const nextMode = TIMER_MODES[nextModeIdx];
+    const loggedMin = isBreak ? 0 : Math.max(1, Math.round(mode.seconds / 60));
+
     persistTimer({
       timerRunning: false,
-      timerModeIndex: s.timerModeIndex,
-      timerRemainingSec: mode.seconds,
+      timerModeIndex: nextModeIdx,
+      timerRemainingSec: nextMode.seconds,
       timerElapsedSec: 0,
       timerTopicId: s.timerTopicId,
       timerEndsAt: null,
+      pomodoroCycle: nextCycle,
+      lastFocusModeIndex: s.lastFocusModeIndex,
     });
     set({
       timerRunning: false,
       immersive: false,
+      timerModeIndex: nextModeIdx,
       timerElapsedSec: 0,
-      timerRemainingSec: mode.seconds,
+      timerRemainingSec: nextMode.seconds,
       timerEndsAt: null,
+      pomodoroCycle: nextCycle,
     });
-    return { completed: true, loggedMin, modeName: mode.name, topicId: s.timerTopicId };
+
+    return {
+      completed: true,
+      shouldLog: !isBreak,
+      loggedMin,
+      modeName: mode.name,
+      topicId: s.timerTopicId,
+      nextModeLabel: `${nextMode.name} (${nextMode.label})`,
+      completedCycle,
+    };
   },
 }));
