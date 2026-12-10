@@ -28,6 +28,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("GET /api/bootstrap", s.handleBootstrap)
 	mux.HandleFunc("PATCH /api/settings", s.handleUpdateSettings)
+	mux.HandleFunc("POST /api/reset", s.handleResetWorkspace)
 
 	// Subjects
 	mux.HandleFunc("GET /api/subjects", s.handleListSubjects)

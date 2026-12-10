@@ -153,3 +153,28 @@ func TestCleanStartupAndSimplifiedOnboarding(t *testing.T) {
 		t.Fatalf("expected onboarded Pedro, got %+v", settings)
 	}
 }
+
+func TestPurgeLegacyDemoIfUntouched(t *testing.T) {
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "axis.db")
+	uploads := filepath.Join(dir, "uploads")
+	conn, err := db.Open(dbPath, uploads)
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+
+	// Simulate an older volume that had legacy demo seed rows
+	if err := db.SeedIfEmpty(conn, uploads, "Pedro", 120); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if err := db.PurgeLegacyDemoIfUntouched(conn, uploads); err != nil {
+		t.Fatalf("purge: %v", err)
+	}
+
+	var subjCount int
+	_ = conn.QueryRow(`SELECT COUNT(*) FROM subjects`).Scan(&subjCount)
+	if subjCount != 0 {
+		t.Fatalf("expected 0 subjects after purge, got %d", subjCount)
+	}
+}

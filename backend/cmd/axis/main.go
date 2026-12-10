@@ -23,6 +23,10 @@ func main() {
 		if err := db.SeedIfEmpty(conn, cfg.UploadsDir, cfg.UserName, cfg.DailyGoalMin); err != nil {
 			log.Fatalf("failed to seed database: %v", err)
 		}
+	} else {
+		if err := db.PurgeLegacyDemoIfUntouched(conn, cfg.UploadsDir); err != nil {
+			log.Fatalf("failed to purge legacy demo data: %v", err)
+		}
 	}
 
 	srv := api.NewServer(conn, cfg)

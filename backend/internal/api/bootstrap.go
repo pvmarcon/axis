@@ -106,3 +106,25 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, s.loadSettings())
 }
+
+func (s *Server) handleResetWorkspace(w http.ResponseWriter, r *http.Request) {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	defer tx.Rollback()
+
+	tables := []string{"study_sessions", "flashcards", "resources", "topics", "deadlines", "inbox_items", "subjects", "settings"}
+	for _, tbl := range tables {
+		if _, err := tx.Exec(`DELETE FROM ` + tbl); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -8,6 +8,43 @@ import (
 	"time"
 )
 
+// PurgeLegacyDemoIfUntouched removes previously seeded demo records if SEED_DEMO is disabled
+// and the user has not created any custom subjects yet, ensuring a genuinely clean first-time state.
+func PurgeLegacyDemoIfUntouched(conn *sql.DB, uploadsDir string) error {
+	var hasLegacyDemo int
+	if err := conn.QueryRow(`SELECT COUNT(*) FROM subjects WHERE id IN ('sub-ed','sub-ts','sub-dir','sub-en')`).Scan(&hasLegacyDemo); err != nil {
+		return err
+	}
+	if hasLegacyDemo == 0 {
+		return nil
+	}
+	var customSubjects int
+	if err := conn.QueryRow(`SELECT COUNT(*) FROM subjects WHERE id NOT IN ('sub-ed','sub-ts','sub-dir','sub-en')`).Scan(&customSubjects); err != nil {
+		return err
+	}
+	if customSubjects > 0 {
+		return nil
+	}
+
+	tx, err := conn.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	tables := []string{"study_sessions", "flashcards", "resources", "topics", "deadlines", "inbox_items", "subjects", "settings"}
+	for _, tbl := range tables {
+		if _, err := tx.Exec(`DELETE FROM ` + tbl); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	_ = os.Remove(filepath.Join(uploadsDir, "sample-avl.pdf"))
+	return nil
+}
+
 func SeedIfEmpty(conn *sql.DB, uploadsDir, defaultUser string, defaultGoal int) error {
 	// Ensure settings defaults exist
 	_, _ = conn.Exec(`INSERT OR IGNORE INTO settings (key, value) VALUES ('user_name', ?)`, defaultUser)
