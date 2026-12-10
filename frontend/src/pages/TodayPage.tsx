@@ -103,6 +103,54 @@ export function TodayPage({ data }: { data: BootstrapResponse }) {
             </div>
           </div>
 
+          {/* 1-Tap Quick Actions Strip (short path to add subjects, topics/tasks & deadlines) */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 mb-6 md:mb-7 -mx-1 px-1 no-scrollbar">
+            <button
+              type="button"
+              onClick={() => setModal({ type: 'new-subject' })}
+              className="ax-pill-ghost h-9 px-3.5 text-xs shrink-0"
+              style={{ border: '1px solid var(--ax-hairline)' }}
+            >
+              <Plus className="w-3.5 h-3.5" strokeWidth={1.7} />
+              Nova matéria
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                data.subjects.length > 0
+                  ? setModal({ type: 'new-topic', subjectId: lastSub?.id ?? data.subjects[0].id })
+                  : setModal({ type: 'new-subject' })
+              }
+              className="ax-pill-ghost h-9 px-3.5 text-xs shrink-0"
+              style={{ border: '1px solid var(--ax-hairline)' }}
+            >
+              <Plus className="w-3.5 h-3.5" strokeWidth={1.7} />
+              Nova tarefa / tópico
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                data.subjects.length > 0
+                  ? setModal({ type: 'new-deadline', subjectId: lastSub?.id ?? data.subjects[0].id })
+                  : setModal({ type: 'new-subject' })
+              }
+              className="ax-pill-ghost h-9 px-3.5 text-xs shrink-0"
+              style={{ border: '1px solid var(--ax-hairline)' }}
+            >
+              <CalendarPlus className="w-3.5 h-3.5" strokeWidth={1.6} />
+              Prazo
+            </button>
+            <button
+              type="button"
+              onClick={() => setModal({ type: 'quick-capture' })}
+              className="ax-pill-ghost h-9 px-3.5 text-xs shrink-0"
+              style={{ border: '1px solid var(--ax-hairline)' }}
+            >
+              <Inbox className="w-3.5 h-3.5" strokeWidth={1.6} />
+              Captura rápida
+            </button>
+          </div>
+
           {/* First-Time Guided Onboarding Panel (when user starts with a clean empty workspace) */}
           {isFirstTime ? (
             <div className="ax-panel-24 p-5 sm:p-7 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-7 md:gap-8 items-center">
@@ -307,7 +355,7 @@ export function TodayPage({ data }: { data: BootstrapResponse }) {
       </div>
 
       {/* Unboxed Working Lists */}
-      <div className="max-w-[1120px] mx-auto px-4 sm:px-6 md:px-12 py-8 md:py-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12">
+      <div className="max-w-[1120px] mx-auto px-4 sm:px-6 md:px-12 py-8 md:py-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 ax-scroll-reveal">
         <section className="lg:col-span-7 min-w-0">
           <div className="flex items-baseline justify-between pb-3 border-b ax-hairline">
             <h3 className="font-serif-editorial text-[22px] tracking-[-0.015em] ax-text-heading">Fila de hoje</h3>
