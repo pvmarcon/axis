@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, hasRemoteServer, subscribeRemoteData, syncWithServer } from './lib/api';
 import { readLocalDB } from './lib/offlineStore';
+import { useFluidScroll } from './lib/useFluidScroll';
 import { detectLiveWeatherContext } from './lib/weather';
 import { TIMER_MODES, useUIStore } from './store/useUIStore';
 import { Sidebar } from './components/Sidebar';
@@ -18,6 +19,7 @@ import { ReviewsPage } from './pages/ReviewsPage';
 import { InboxPage } from './pages/InboxPage';
 import { SchedulePage } from './pages/SchedulePage';
 import { StatsPage } from './pages/StatsPage';
+import { SettingsPage } from './pages/SettingsPage';
 
 function formatClock(sec: number) {
   return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
@@ -48,6 +50,8 @@ export default function App() {
     setActiveTopicId,
   } = useUIStore();
 
+  useFluidScroll(`${view}-${transitioning ? '1' : '0'}`);
+
   const { data } = useQuery({
     queryKey: ['bootstrap'],
     queryFn: api.bootstrap,
@@ -64,23 +68,23 @@ export default function App() {
 
   // Automatic bidirectional sync: on launch, reconnect, app foreground, and periodic poll
   useEffect(() => {
-    const triggerSync = () => {
+    const triggerSync = (force = false) => {
       if (!hasRemoteServer()) return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-      void syncWithServer();
+      void syncWithServer(force);
     };
 
-    triggerSync();
+    triggerSync(false);
 
     const onOnline = () => {
-      triggerSync();
+      triggerSync(true);
     };
     const onFocus = () => {
-      triggerSync();
+      triggerSync(false);
     };
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
-        triggerSync();
+        triggerSync(false);
       }
     };
 
@@ -90,7 +94,7 @@ export default function App() {
 
     const intervalId = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        triggerSync();
+        triggerSync(false);
       }
     }, 20_000);
 
@@ -250,6 +254,7 @@ export default function App() {
                   {view === 'inbox' && <InboxPage data={data} />}
                   {view === 'schedule' && <SchedulePage data={data} />}
                   {view === 'stats' && <StatsPage data={data} />}
+                  {view === 'settings' && <SettingsPage data={data} />}
                 </div>
               )}
             </main>
