@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Eye, EyeOff, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { Check, Eye, EyeOff, Loader2, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   api,
@@ -18,6 +18,7 @@ import {
   type AIConfig,
   type AIProviderId,
 } from '../lib/aiConfig';
+import { testAIConnection } from '../lib/aiClient';
 import type { BootstrapResponse } from '../lib/types';
 import { useUIStore } from '../store/useUIStore';
 import { ProviderLogo } from '../components/ProviderLogos';
@@ -70,6 +71,7 @@ export function SettingsPage({ data }: { data: BootstrapResponse }) {
   // AI provider config
   const [ai, setAi] = useState<AIConfig>(loadAIConfig);
   const [showKey, setShowKey] = useState(false);
+  const [testingAI, setTestingAI] = useState(false);
 
   useEffect(() => subscribeSyncStatus(setSyncStatus), []);
 
@@ -142,6 +144,21 @@ export function SettingsPage({ data }: { data: BootstrapResponse }) {
     const saved = saveAIConfig(ai);
     setAi(saved);
     showToast(saved.enabled ? `IA conectada (${activeProvider.name})` : 'Configuração de IA salva');
+  };
+
+  const handleTestAI = async () => {
+    if (!ai.apiKey.trim() || testingAI) return;
+    setTestingAI(true);
+    try {
+      const saved = saveAIConfig(ai);
+      setAi(saved);
+      await testAIConnection(saved);
+      showToast(`${activeProvider.name} respondeu normalmente`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Falha ao testar conexão com a IA');
+    } finally {
+      setTestingAI(false);
+    }
   };
 
   const handleRemoveAI = () => {
@@ -294,22 +311,32 @@ export function SettingsPage({ data }: { data: BootstrapResponse }) {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div className="flex items-center gap-2">
-              <button type="submit" className="ax-pill-primary h-9 px-5 text-xs">
-                Salvar configuração
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button type="submit" className="ax-pill-primary h-9 px-5 text-xs">
+              Salvar configuração
+            </button>
+            {ai.apiKey.trim() && (
+              <button
+                type="button"
+                disabled={testingAI}
+                onClick={() => void handleTestAI()}
+                className="ax-pill-ghost h-9 px-4 text-xs"
+                style={{ border: '1px solid var(--ax-hairline)' }}
+              >
+                {testingAI ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" strokeWidth={1.5} />}
+                {testingAI ? 'Testando...' : 'Testar conexão'}
               </button>
-              {ai.enabled && (
-                <button
-                  type="button"
-                  onClick={handleRemoveAI}
-                  className="ax-pill-ghost h-9 px-3.5 text-xs ax-text-muted"
-                >
-                  <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  Remover chave
-                </button>
-              )}
-            </div>
+            )}
+            {ai.enabled && (
+              <button
+                type="button"
+                onClick={handleRemoveAI}
+                className="ax-pill-ghost h-9 px-3.5 text-xs ax-text-muted"
+              >
+                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                Remover chave
+              </button>
+            )}
           </div>
         </form>
       </section>

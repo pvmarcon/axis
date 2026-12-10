@@ -8,14 +8,16 @@ import Placeholder from '@tiptap/extension-placeholder';
 interface TiptapEditorProps {
   topicId: string;
   initialHtml: string;
+  externalRevision?: number;
   onSave: (html: string) => Promise<void>;
   onCreateFlashcard: () => void;
 }
 
-export function TiptapEditor({ topicId, initialHtml, onSave, onCreateFlashcard }: TiptapEditorProps) {
+export function TiptapEditor({ topicId, initialHtml, externalRevision = 0, onSave, onCreateFlashcard }: TiptapEditorProps) {
   const [saveState, setSaveState] = useState<'saved' | 'saving'>('saved');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTopicRef = useRef(topicId);
+  const lastRevisionRef = useRef(externalRevision);
 
   const editor = useEditor({
     extensions: [
@@ -39,12 +41,14 @@ export function TiptapEditor({ topicId, initialHtml, onSave, onCreateFlashcard }
   });
 
   useEffect(() => {
-    if (editor && lastTopicRef.current !== topicId) {
+    if (!editor) return;
+    if (lastTopicRef.current !== topicId || lastRevisionRef.current !== externalRevision) {
       lastTopicRef.current = topicId;
+      lastRevisionRef.current = externalRevision;
       editor.commands.setContent(initialHtml, false);
       setSaveState('saved');
     }
-  }, [editor, topicId, initialHtml]);
+  }, [editor, topicId, initialHtml, externalRevision]);
 
   useEffect(() => {
     return () => {

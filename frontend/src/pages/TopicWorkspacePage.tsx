@@ -1,19 +1,21 @@
 import { useRef, useState } from 'react';
-import { ExternalLink, PanelRight, Trash2, Upload } from 'lucide-react';
+import { ExternalLink, PanelRight, Sparkles, Trash2, Upload } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, resolveFileUrl } from '../lib/api';
 import type { BootstrapResponse } from '../lib/types';
 import { useUIStore } from '../store/useUIStore';
 import { TiptapEditor } from '../components/TiptapEditor';
+import { TopicAIPanel } from '../components/TopicAIPanel';
 
 export function TopicWorkspacePage({ data }: { data: BootstrapResponse }) {
   const qc = useQueryClient();
   const { activeTopicId, goToView, setModal, timerRunning, startTimer, pauseTimer, showToast } = useUIStore();
 
   const [splitView, setSplitView] = useState(true);
-  const [rightPanel, setRightPanel] = useState(true);
-  const [mobileTab, setMobileTab] = useState<'notes' | 'pdf' | 'resources'>('notes');
+  const [rightPanel, setRightPanel] = useState<'closed' | 'resources' | 'ai'>('resources');
+  const [mobileTab, setMobileTab] = useState<'notes' | 'pdf' | 'resources' | 'ai'>('notes');
   const [uploading, setUploading] = useState(false);
+  const [noteRevision, setNoteRevision] = useState(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const topic = data.topics.find((t) => t.id === activeTopicId) ?? data.topics[0];
@@ -32,6 +34,14 @@ export function TopicWorkspacePage({ data }: { data: BootstrapResponse }) {
   const handleSaveNote = async (html: string) => {
     await api.updateTopic(topic.id, { noteHtml: html });
     await qc.invalidateQueries({ queryKey: ['bootstrap'] });
+  };
+
+  const handleApplyAINote = async (generatedHtml: string, mode: 'replace' | 'append') => {
+    const nextHtml = mode === 'replace' ? generatedHtml : `${topic.noteHtml || ''}\n${generatedHtml}`;
+    await api.updateTopic(topic.id, { noteHtml: nextHtml });
+    await qc.invalidateQueries({ queryKey: ['bootstrap'] });
+    setNoteRevision((r) => r + 1);
+    setMobileTab('notes');
   };
 
   const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -60,7 +70,7 @@ export function TopicWorkspacePage({ data }: { data: BootstrapResponse }) {
   const showPdfDesktop = Boolean(pdfResource) && splitView;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-8.5rem)] md:h-screen">
+    <div className="flex flex-col h-[calc(100vh-8.5rem)] md:h-[calc(100vh-var(--ax-focus-bar-h,0px))]">
       <input ref={fileInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={handlePdfUpload} />
 
       {/* Topbar */}
@@ -117,6 +127,24 @@ export function TopicWorkspacePage({ data }: { data: BootstrapResponse }) {
           <button
             type="button"
             onClick={() => {
+              setRightPanel((cur) => (cur === 'ai' ? 'resources' : 'ai'));
+              setMobileTab((cur) => (cur === 'ai' ? 'notes' : 'ai'));
+            }}
+            className={`h-8 px-3 text-xs ax-pill-ghost ${rightPanel === 'ai' || mobileTab === 'ai' ? 'ax-text-pure' : 'ax-text-muted'}`}
+            style={{
+              border:
+                rightPanel === 'ai' || mobileTab === 'ai'
+                  ? '1px solid var(--ax-hairline-strong)'
+                  : '1px solid var(--ax-hairline)',
+            }}
+          >
+            <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--atmo-accent-light)' }} strokeWidth={1.6} />
+            IA
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
               if (timerRunning) {
                 pauseTimer();
                 showToast('Modo foco pausado');
@@ -132,8 +160,8 @@ export function TopicWorkspacePage({ data }: { data: BootstrapResponse }) {
 
           <button
             type="button"
-            onClick={() => setRightPanel((v) => !v)}
-            title="Painel de recursos"
+            onClick={() => setRightPanel((cur) => (cur === 'closed' ? 'resources' : 'closed'))}
+            title="Painel lateral"
             className="hidden lg:inline-flex w-8 h-8 rounded-full items-center justify-center ax-pill-ghost"
           >
             <PanelRight className="w-3.5 h-3.5" strokeWidth={1.4} />
@@ -142,11 +170,11 @@ export function TopicWorkspacePage({ data }: { data: BootstrapResponse }) {
       </div>
 
       {/* Mobile Tabs */}
-      <div className="flex md:hidden border-b ax-hairline px-4 gap-5 text-xs shrink-0">
+      <div className="flex md:hidden border-b ax-hairline px-4 gap-5 text-xs shrink-0 overflow-x-auto no-scrollbar">
         <button
           type="button"
           onClick={() => setMobileTab('notes')}
-          className={`py-2.5 border-b ${mobileTab === 'notes' ? 'border-[var(--ax-text-pure)] ax-text-pure' : 'border-transparent ax-text-muted'}`}
+          className={`py-2.5 border-b shrink-0 ${mobileTab === 'notes' ? 'border-[var(--ax-text-pure)] ax-text-pure' : 'border-transparent ax-text-muted'}`}
         >
           Notas
         </button>
@@ -154,7 +182,7 @@ export function TopicWorkspacePage({ data }: { data: BootstrapResponse }) {
           <button
             type="button"
             onClick={() => setMobileTab('pdf')}
-            className={`py-2.5 border-b ${mobileTab === 'pdf' ? 'border-[var(--ax-text-pure)] ax-text-pure' : 'border-transparent ax-text-muted'}`}
+            className={`py-2.5 border-b shrink-0 ${mobileTab === 'pdf' ? 'border-[var(--ax-text-pure)] ax-text-pure' : 'border-transparent ax-text-muted'}`}
           >
             PDF
           </button>
@@ -162,15 +190,23 @@ export function TopicWorkspacePage({ data }: { data: BootstrapResponse }) {
         <button
           type="button"
           onClick={() => setMobileTab('resources')}
-          className={`py-2.5 border-b ${mobileTab === 'resources' ? 'border-[var(--ax-text-pure)] ax-text-pure' : 'border-transparent ax-text-muted'}`}
+          className={`py-2.5 border-b shrink-0 ${mobileTab === 'resources' ? 'border-[var(--ax-text-pure)] ax-text-pure' : 'border-transparent ax-text-muted'}`}
         >
           Recursos ({topic.resources.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab('ai')}
+          className={`py-2.5 border-b shrink-0 inline-flex items-center gap-1 ${mobileTab === 'ai' ? 'border-[var(--ax-text-pure)] ax-text-pure' : 'border-transparent ax-text-muted'}`}
+        >
+          <Sparkles className="w-3 h-3" style={{ color: 'var(--atmo-accent-light)' }} />
+          IA
         </button>
       </div>
 
       {/* Workspace Panes */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
-        {/* Left Pane: Real PDF Viewer streamed from Go /api/files/{id} */}
+        {/* Left Pane: Real PDF Viewer */}
         {pdfResource && (
           <div
             className={`${showPdfDesktop ? 'md:flex md:w-[46%]' : 'md:hidden'} ${mobileTab === 'pdf' ? 'flex w-full' : 'hidden'} flex-col border-r ax-hairline min-w-0`}
@@ -208,6 +244,7 @@ export function TopicWorkspacePage({ data }: { data: BootstrapResponse }) {
           <TiptapEditor
             topicId={topic.id}
             initialHtml={topic.noteHtml}
+            externalRevision={noteRevision}
             onSave={handleSaveNote}
             onCreateFlashcard={() =>
               setModal({
@@ -220,9 +257,31 @@ export function TopicWorkspacePage({ data }: { data: BootstrapResponse }) {
           />
         </div>
 
+        {/* Right AI Panel (desktop when rightPanel==='ai' or mobile when mobileTab==='ai') */}
+        <aside
+          className={`${rightPanel === 'ai' ? 'md:flex md:w-80 lg:w-[340px]' : 'md:hidden'} ${
+            mobileTab === 'ai' ? 'flex w-full' : 'hidden'
+          } flex-col border-l ax-hairline ax-sidebar min-h-0 shrink-0`}
+        >
+          <TopicAIPanel
+            topicId={topic.id}
+            subjectId={topic.subjectId}
+            subjectName={sub?.name ?? 'Estudos'}
+            topicTitle={topic.title}
+            noteHtml={topic.noteHtml}
+            onApplyNoteHtml={handleApplyAINote}
+            onClose={() => {
+              setRightPanel('resources');
+              setMobileTab('notes');
+            }}
+          />
+        </aside>
+
         {/* Right Inspector: Resources & Flashcards */}
         <aside
-          className={`${rightPanel ? 'lg:flex lg:w-72' : 'lg:hidden'} ${mobileTab === 'resources' ? 'flex w-full' : 'hidden'} flex-col border-l ax-hairline ax-sidebar overflow-y-auto p-5 space-y-8 shrink-0`}
+          className={`${rightPanel === 'resources' ? 'lg:flex lg:w-72' : 'lg:hidden'} ${
+            mobileTab === 'resources' ? 'flex w-full' : 'hidden'
+          } flex-col border-l ax-hairline ax-sidebar overflow-y-auto p-5 space-y-8 shrink-0`}
         >
           <div>
             <div className="flex items-center justify-between mb-3">

@@ -704,3 +704,23 @@ input[type="number"] {
   -moz-appearance: textfield;
 }
 
+.prose-mini h2 {
+  font-family: "Newsreader", Georgia, serif;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--ax-text-pure);
+  margin: 0.6rem 0 0.25rem;
+}
+.prose-mini h2:first-child { margin-top: 0; }
+.prose-mini p { line-height: 1.55; margin: 0.25rem 0; }
+.prose-mini ul, .prose-mini ol { padding-left: 1rem; margin: 0.25rem 0; list-style: disc; }
+.prose-mini ol { list-style: decimal; }
+.prose-mini strong { color: var(--ax-text-heading); font-weight: 500; }
+.prose-mini code {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  background: var(--ax-ghost);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
