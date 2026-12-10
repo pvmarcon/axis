@@ -1,0 +1,11 @@
+.git
+frontend/node_modules
+frontend/dist
+frontend/android
+frontend/ios
+backend/data
+data
+*.db
+*.db-shm
+*.db-wal
+*.log

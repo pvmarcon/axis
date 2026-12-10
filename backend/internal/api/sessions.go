@@ -266,7 +266,7 @@ func (s *Server) computeStats() (model.StatsResponse, error) {
 	// Retention estimate from flashcards
 	var totalReps, totalLapses int
 	_ = s.DB.QueryRow(`SELECT COALESCE(SUM(reps),0), COALESCE(SUM(lapses),0) FROM flashcards`).Scan(&totalReps, &totalLapses)
-	retention := 94
+	retention := 0
 	if totalReps+totalLapses > 0 {
 		retention = int((float64(totalReps) / float64(totalReps+totalLapses)) * 100.0)
 	}

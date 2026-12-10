@@ -109,3 +109,47 @@ func TestEndToEndAPI(t *testing.T) {
 		t.Fatalf("log session expected 201, got %d", sesRec.Code)
 	}
 }
+
+func TestCleanStartupAndSimplifiedOnboarding(t *testing.T) {
+	dir := t.TempDir()
+	cfg := config.Config{
+		Port:         "4729",
+		DataDir:      dir,
+		DBPath:       filepath.Join(dir, "axis.db"),
+		UploadsDir:   filepath.Join(dir, "uploads"),
+		UserName:     "",
+		DailyGoalMin: 120,
+		SeedDemo:     false,
+	}
+	conn, err := db.Open(cfg.DBPath, cfg.UploadsDir)
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+
+	h := NewServer(conn, cfg).Handler()
+
+	// Fresh startup should have empty collections and onboarded=false
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/bootstrap", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("bootstrap expected 200, got %d", rec.Code)
+	}
+	var boot model.BootstrapResponse
+	_ = json.Unmarshal(rec.Body.Bytes(), &boot)
+	if boot.Settings.Onboarded || len(boot.Subjects) != 0 || len(boot.Topics) != 0 {
+		t.Fatalf("expected clean state, got onboarded=%v subjects=%d", boot.Settings.Onboarded, len(boot.Subjects))
+	}
+
+	// Simplified signup with just name
+	patchRec := httptest.NewRecorder()
+	h.ServeHTTP(patchRec, httptest.NewRequest(http.MethodPatch, "/api/settings", bytes.NewBufferString(`{"userName":"Pedro","onboarded":true}`)))
+	if patchRec.Code != http.StatusOK {
+		t.Fatalf("patch settings expected 200, got %d", patchRec.Code)
+	}
+	var settings model.Settings
+	_ = json.Unmarshal(patchRec.Body.Bytes(), &settings)
+	if !settings.Onboarded || settings.UserName != "Pedro" {
+		t.Fatalf("expected onboarded Pedro, got %+v", settings)
+	}
+}

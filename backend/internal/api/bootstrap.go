@@ -13,6 +13,7 @@ func (s *Server) loadSettings() model.Settings {
 	res := model.Settings{
 		UserName:     s.Cfg.UserName,
 		DailyGoalMin: s.Cfg.DailyGoalMin,
+		Onboarded:    false,
 	}
 	var name string
 	if err := s.DB.QueryRow(`SELECT value FROM settings WHERE key = 'user_name'`).Scan(&name); err == nil && name != "" {
@@ -23,6 +24,12 @@ func (s *Server) loadSettings() model.Settings {
 		if n, err := strconv.Atoi(goalStr); err == nil && n > 0 {
 			res.DailyGoalMin = n
 		}
+	}
+	var ob string
+	if err := s.DB.QueryRow(`SELECT value FROM settings WHERE key = 'onboarded'`).Scan(&ob); err == nil {
+		res.Onboarded = ob == "true"
+	} else if res.UserName != "" {
+		res.Onboarded = true
 	}
 	return res
 }
@@ -78,16 +85,24 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		UserName     *string `json:"userName"`
 		DailyGoalMin *int    `json:"dailyGoalMin"`
+		Onboarded    *bool   `json:"onboarded"`
 	}
 	if err := decodeJSON(r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, "JSON inválido")
 		return
 	}
-	if body.UserName != nil && strings.TrimSpace(*body.UserName) != "" {
+	if body.UserName != nil {
 		_, _ = s.DB.Exec(`INSERT OR REPLACE INTO settings (key, value) VALUES ('user_name', ?)`, strings.TrimSpace(*body.UserName))
 	}
 	if body.DailyGoalMin != nil && *body.DailyGoalMin >= 15 {
 		_, _ = s.DB.Exec(`INSERT OR REPLACE INTO settings (key, value) VALUES ('daily_goal_min', ?)`, fmt.Sprintf("%d", *body.DailyGoalMin))
+	}
+	if body.Onboarded != nil {
+		val := "false"
+		if *body.Onboarded {
+			val = "true"
+		}
+		_, _ = s.DB.Exec(`INSERT OR REPLACE INTO settings (key, value) VALUES ('onboarded', ?)`, val)
 	}
 	writeJSON(w, http.StatusOK, s.loadSettings())
 }

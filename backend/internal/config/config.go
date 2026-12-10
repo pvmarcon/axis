@@ -21,9 +21,9 @@ func Load() Config {
 	port := getEnv("PORT", "4729")
 	dataDir := getEnv("DATA_DIR", "./data")
 	staticDir := getEnv("STATIC_DIR", "")
-	userName := getEnv("USER_NAME", "Pedro")
+	userName := getEnv("USER_NAME", "")
 	dailyGoal := getEnvInt("DAILY_GOAL_MIN", 120)
-	seedDemo := getEnv("SEED_DEMO", "true") != "false"
+	seedDemo := getEnv("SEED_DEMO", "false") == "true"
 
 	return Config{
 		Port:         port,

@@ -3,6 +3,7 @@ package model
 type Settings struct {
 	UserName     string `json:"userName"`
 	DailyGoalMin int    `json:"dailyGoalMin"`
+	Onboarded    bool   `json:"onboarded"`
 }
 
 type Subject struct {

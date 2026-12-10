@@ -9,9 +9,9 @@ services:
       PORT: "4729"
       DATA_DIR: "/data"
       STATIC_DIR: "/app/web"
-      USER_NAME: "Pedro"
+      USER_NAME: ""
       DAILY_GOAL_MIN: "120"
-      SEED_DEMO: "true"
+      SEED_DEMO: "false"
       TZ: "America/Sao_Paulo"
     volumes:
       - axis_data:/data

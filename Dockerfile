@@ -25,9 +25,9 @@ COPY --from=frontend-builder /src/frontend/dist /app/web
 ENV PORT=4729
 ENV DATA_DIR=/data
 ENV STATIC_DIR=/app/web
-ENV USER_NAME=Pedro
+ENV USER_NAME=""
 ENV DAILY_GOAL_MIN=120
-ENV SEED_DEMO=true
+ENV SEED_DEMO=false
 
 VOLUME ["/data"]
 EXPOSE 4729
