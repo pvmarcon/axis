@@ -1,7 +1,7 @@
 import {
   BookOpen,
   Clock,
-  Inbox,
+  LampDesk,
   Layers,
   Menu,
   Moon,
@@ -44,6 +44,7 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
 
   const pageTitles: Record<ViewName, string> = {
     today: 'Hoje',
+    study: 'Sala de estudo',
     inbox: 'Inbox',
     reviews: 'Revisões',
     schedule: 'Prazos',
@@ -114,6 +115,7 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
                 {(
                   [
                     ['today', 'Hoje'],
+                    ['study', 'Sala de estudo'],
                     ['inbox', 'Inbox'],
                     ['reviews', 'Revisões'],
                     ['schedule', 'Prazos'],
@@ -213,9 +215,9 @@ export function MobileShell({ data }: { data: BootstrapResponse }) {
           [
             { id: 'today', label: 'Hoje', icon: Clock },
             { id: 'subject', label: 'Matérias', icon: BookOpen },
+            { id: 'study', label: 'Sala', icon: LampDesk },
             { id: 'reviews', label: 'Revisões', icon: Layers },
             { id: 'stats', label: 'Constância', icon: TrendingUp },
-            { id: 'inbox', label: 'Inbox', icon: Inbox },
           ] as const
         ).map((item) => {
           const Icon = item.icon;

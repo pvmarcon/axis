@@ -14,6 +14,7 @@ import { Modals } from './components/Modals';
 import { SplashScreen } from './components/SplashScreen';
 import { AuthScreen } from './components/AuthScreen';
 import { TodayPage } from './pages/TodayPage';
+import { StudyRoomPage } from './pages/StudyRoomPage';
 import { SubjectPage } from './pages/SubjectPage';
 import { TopicWorkspacePage } from './pages/TopicWorkspacePage';
 import { ReviewsPage } from './pages/ReviewsPage';
@@ -271,6 +272,7 @@ export default function App() {
                 ) : (
                   <div key={view} className="ax-page-enter">
                     {view === 'today' && <TodayPage data={data} />}
+                    {view === 'study' && <StudyRoomPage data={data} />}
                     {view === 'subject' && <SubjectPage data={data} />}
                     {view === 'topic' && <TopicWorkspacePage data={data} />}
                     {view === 'reviews' && <ReviewsPage data={data} />}

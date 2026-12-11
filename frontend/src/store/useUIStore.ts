@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { ATMOSPHERES, detectDefaultAtmosphere, type AtmosphereKey } from '../lib/atmospheres';
 
-export type ViewName = 'today' | 'inbox' | 'reviews' | 'schedule' | 'stats' | 'subject' | 'topic' | 'settings';
+export type ViewName = 'today' | 'study' | 'inbox' | 'reviews' | 'schedule' | 'stats' | 'subject' | 'topic' | 'settings';
 
 export type ModalKind =
   | null

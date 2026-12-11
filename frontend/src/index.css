@@ -760,3 +760,41 @@ input[type="number"] {
   border-radius: 4px;
 }
 
+/* Study Room Artwork Micro-Animations */
+@keyframes lampBreathe {
+  0%, 100% { opacity: 0.78; transform: scale(0.98); }
+  50% { opacity: 1; transform: scale(1.03); }
+}
+.ax-lamp-breathe {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lampBreathe 6.5s ease-in-out infinite;
+}
+
+@keyframes steamRise {
+  0% { opacity: 0.15; transform: translateY(3px); }
+  50% { opacity: 0.65; transform: translateY(-2px); }
+  100% { opacity: 0.15; transform: translateY(-6px); }
+}
+.ax-steam-rise {
+  animation: steamRise 3.8s ease-in-out infinite;
+}
+
+@keyframes winRainDrift {
+  0% { opacity: 0; transform: translate(4px, -10px); }
+  30% { opacity: 0.6; }
+  85% { opacity: 0.55; }
+  100% { opacity: 0; transform: translate(-6px, 18px); }
+}
+.ax-win-rain {
+  animation: winRainDrift 1.6s linear infinite;
+}
+
+@keyframes studentCalm {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(1.2px); }
+}
+.ax-student-focus {
+  animation: studentCalm 5.5s ease-in-out infinite;
+}
+

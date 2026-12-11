@@ -44,6 +44,7 @@ export function CommandPalette({ data }: { data: BootstrapResponse }) {
     { label: 'Capturar item no Inbox', hint: 'Inbox', run: () => setModal({ type: 'quick-capture' }) },
     { label: 'Trocar conta / Tela de entrada', hint: 'Conta', run: () => setForceAuthScreen(true) },
     { label: 'Ir para Hoje', hint: 'Navegação', run: () => goToView('today') },
+    { label: 'Ir para Sala de Estudo', hint: 'Foco imersivo', run: () => goToView('study') },
     { label: 'Ir para Revisões', hint: 'Navegação', run: () => goToView('reviews') },
     { label: 'Ir para Prazos', hint: 'Navegação', run: () => goToView('schedule') },
     { label: 'Ir para Constância', hint: 'Navegação', run: () => goToView('stats') },

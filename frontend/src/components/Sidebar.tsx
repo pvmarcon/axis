@@ -2,6 +2,7 @@ import {
   Calendar,
   Clock,
   Inbox,
+  LampDesk,
   Layers,
   Moon,
   Plus,
@@ -47,6 +48,7 @@ export function Sidebar({ data }: { data: BootstrapResponse }) {
 
   const navItems: { id: ViewName; label: string; icon: typeof Clock; badge?: number; bright?: boolean }[] = [
     { id: 'today', label: 'Hoje', icon: Clock, badge: todayPending },
+    { id: 'study', label: 'Sala', icon: LampDesk },
     { id: 'inbox', label: 'Inbox', icon: Inbox, badge: data.inbox.length },
     { id: 'reviews', label: 'Revisões', icon: Layers, badge: dueCount, bright: dueCount > 0 },
     { id: 'schedule', label: 'Prazos', icon: Calendar },
